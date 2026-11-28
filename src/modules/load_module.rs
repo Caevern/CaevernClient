@@ -9,8 +9,9 @@ use crate::{
             game_create_mesh::game_create_mesh, game_create_mesh_indexed::game_create_mesh_indexed,
             game_get_element_by_name::game_get_element_by_name,
             game_get_player_position::game_get_player_position,
-            game_get_position::game_get_position, game_get_time::game_get_time, game_log::game_log,
-            game_set_position::game_set_position, network_connect::network_connect,
+            game_get_position::game_get_position, game_get_tags::game_get_tags,
+            game_get_time::game_get_time, game_log::game_log, game_set_position::game_set_position,
+            network_connect::network_connect,
         },
         host::HostState,
         module,
@@ -46,6 +47,9 @@ pub fn load_module(
     linker
         .func_wrap("env", "get_position", game_get_position)
         .expect("Failed to add function game_get_position");
+    linker
+        .func_wrap("env", "get_tags", game_get_tags)
+        .expect("Failed to add function game_get_tags");
     linker
         .func_wrap("env", "get_player_position", game_get_player_position)
         .expect("Failed to add function game_get_player_position");

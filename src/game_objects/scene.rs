@@ -29,6 +29,9 @@ pub struct Spawn {
 pub struct Object {
     #[serde(default = "default_name")]
     pub name: String,
+    #[serde(default = "default_strings")]
+    pub tags: Vec<String>,
+
     #[serde(default = "default_on")]
     pub is_static: bool,
     #[serde(default = "default_off")]
