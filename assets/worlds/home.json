@@ -7,8 +7,7 @@
         "rotation": [0, -45, 0]
     },
 
-    "cae_files": [
-    ],
+    "cae_files": [],
     "module_files": [
         "modules/caevern_portal_module.wasm"
     ],
