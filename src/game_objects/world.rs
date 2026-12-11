@@ -1,7 +1,10 @@
 use std::{
     collections::{HashMap, HashSet},
     println,
-    sync::mpsc::{self, Receiver, Sender},
+    sync::{
+        Arc, Mutex,
+        mpsc::{self, Receiver, Sender},
+    },
     thread,
 };
 
@@ -11,7 +14,10 @@ use crate::{
     game_objects::{
         material::Material,
         object::{Object, ObjectType},
-        parsers::{cae_parser::parse_cae, fbx_parser::parse},
+        parsers::{
+            cae_parser::{parse_cae, parse_cae_bytes},
+            fbx_parser::parse,
+        },
         scene::{Scene, load_scene},
     },
     renderer::{transform::Transform, vertex::create_vertices_skinned},
@@ -44,18 +50,37 @@ impl Default for World {
         let (image_load_tx, image_load_rx) = mpsc::channel::<ImageLoadRequest>();
         let (image_result_tx, image_result_rx) = mpsc::channel::<ImageLoadResult>();
 
-        thread::spawn(move || {
-            while let Ok((name, data)) = image_load_rx.recv() {
-                let result = image::load_from_memory(&data)
-                    .map_err(|error| format!("failed to decode image {name}: {error}"));
-                let resized = result.map(|image| {
-                    image.resize_exact(512, 512, image::imageops::FilterType::Triangle)
-                });
-                if image_result_tx.send((name, resized)).is_err() {
-                    break;
+        let image_load_rx = Arc::new(Mutex::new(image_load_rx));
+        let worker_count = thread::available_parallelism()
+            .map(|count| count.get().clamp(2, 8))
+            .unwrap_or(4);
+
+        for _ in 0..worker_count {
+            let image_load_rx = Arc::clone(&image_load_rx);
+            let image_result_tx = image_result_tx.clone();
+
+            thread::spawn(move || {
+                loop {
+                    let request = image_load_rx
+                        .lock()
+                        .expect("image loader queue was poisoned")
+                        .recv();
+
+                    let Ok((name, data)) = request else {
+                        break;
+                    };
+
+                    let result = image::load_from_memory(&data)
+                        .map_err(|error| format!("failed to decode image {name}: {error}"));
+                    let resized = result.map(|image| {
+                        image.resize_exact(512, 512, image::imageops::FilterType::Triangle)
+                    });
+                    if image_result_tx.send((name, resized)).is_err() {
+                        break;
+                    }
                 }
-            }
-        });
+            });
+        }
 
         Self {
             objects: HashMap::new(),
@@ -161,8 +186,20 @@ impl World {
     }
 
     fn load_from_cae(&mut self, path: &str) {
-        let objects = parse_cae(path);
+        self.load_parsed_cae(parse_cae(path));
+    }
 
+    fn load_from_cae_bytes(&mut self, data: &[u8]) {
+        self.load_parsed_cae(parse_cae_bytes(data));
+    }
+
+    fn load_parsed_cae(
+        &mut self,
+        objects: (
+            Vec<Object>,
+            HashMap<String, crate::game_objects::material::Material>,
+        ),
+    ) {
         for object in objects.0 {
             self.add_object(object);
         }
@@ -188,10 +225,22 @@ impl World {
     }
 
     pub fn load_from_scene(&mut self, scene: Scene) {
+        self.load_from_scene_with_cae(scene, &HashMap::new());
+    }
+
+    pub fn load_from_scene_with_cae(
+        &mut self,
+        scene: Scene,
+        remote_cae_files: &HashMap<String, Vec<u8>>,
+    ) {
         self.modules = scene.module_files.clone();
 
         for cae_file in &scene.cae_files {
-            self.load_from_cae(cae_file);
+            if let Some(data) = remote_cae_files.get(cae_file) {
+                self.load_from_cae_bytes(data);
+            } else {
+                self.load_from_cae(cae_file);
+            }
         }
 
         let mut static_world_object = Object::create(ObjectType::Mesh, Vec::new());

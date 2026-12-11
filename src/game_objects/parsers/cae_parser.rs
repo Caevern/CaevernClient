@@ -227,6 +227,10 @@ fn create_object<R: Read>(
 
 pub fn parse_cae(path: &str) -> (Vec<Object>, HashMap<String, Material>) {
     let data = Assets::get(path).expect("Failed to get asset").data;
+    parse_cae_bytes(&data)
+}
+
+pub fn parse_cae_bytes(data: &[u8]) -> (Vec<Object>, HashMap<String, Material>) {
     let mut reader = Cursor::new(data);
 
     let mut header = [0u8; 4];
