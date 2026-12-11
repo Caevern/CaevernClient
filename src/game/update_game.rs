@@ -148,6 +148,7 @@ impl Engine {
         drop(world);
 
         self.process_engine_commands(buffer_collection, device, queue);
+        self.refresh_loaded_images(buffer_collection, queue);
 
         let _ = self
             .data_thread_tx
@@ -227,6 +228,26 @@ impl Engine {
         buffer_collection.model_uniform_buffers.clear();
 
         self.set_world(world, buffer_collection, device, queue);
+    }
+
+    fn refresh_loaded_images(
+        &mut self,
+        buffer_collection: &mut BufferCollection,
+        queue: &wgpu::Queue,
+    ) {
+        let mut world = self.world_rc.borrow_mut();
+        let loaded_images = world.poll_loaded_images();
+        for image_name in loaded_images {
+            let Some(image) = world.images.get(&image_name) else {
+                continue;
+            };
+            let Some(texture) = buffer_collection.textures.get_mut(&image_name) else {
+                println!("Image decoded but no GPU texture exists for image key: {image_name}");
+                continue;
+            };
+            println!("Replacing image: {image_name}");
+            texture.replace_image(image, queue);
+        }
     }
 
     pub fn set_world(

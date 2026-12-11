@@ -55,6 +55,7 @@ impl Object {
                 displacement: "".to_string(),
                 color: (1.0, 1.0, 1.0),
                 image: None,
+                image_data: None,
             },
         );
         Self {
@@ -133,6 +134,7 @@ impl Object {
                 displacement: "".to_string(),
                 color: (1.0, 1.0, 1.0),
                 image: None,
+                image_data: None,
             },
         );
     }
