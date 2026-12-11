@@ -55,6 +55,7 @@ pub struct Engine {
     fallback_bones: HashMap<i64, (usize, Transform, String, i64, usize)>,
     fallback_skeleton: HashMap<String, usize>,
     local_avatar_id: Option<usize>,
+    world_loading: bool,
 
     // networking
     data_thread_tx: Sender<UserUpdate>,
@@ -83,6 +84,7 @@ impl Engine {
             fallback_bones,
             fallback_skeleton,
             local_avatar_id: None,
+            world_loading: false,
             data_thread_tx,
             avatar_thread_rx,
             world_rc,
@@ -215,6 +217,7 @@ impl Engine {
 
     pub fn load_world_data(&mut self, address: u32) {
         self.modules.clear();
+        self.world_loading = true;
         self.data_thread_tx
             .send(SwitchWorld(address))
             .expect("Sending world switch to the server failed");
@@ -233,6 +236,8 @@ impl Engine {
         world: World,
     ) {
         self.modules.clear();
+        self.local_avatar_id = None;
+        while self.avatar_thread_rx.try_recv().is_ok() {}
 
         buffer_collection.final_matrices.clear();
         buffer_collection.bones.clear();
@@ -244,6 +249,10 @@ impl Engine {
         buffer_collection.model_uniform_buffers.clear();
 
         self.set_world(world, buffer_collection, device, queue);
+        self.world_loading = false;
+        self.data_thread_tx
+            .send(UserUpdate::SendReadySignal)
+            .expect("Sending world ready signal failed");
     }
 
     fn refresh_loaded_images(
@@ -300,7 +309,7 @@ impl Engine {
         ] {
             world.textures.insert(texture.to_string());
         }
-        let object_id = world.get_objects().len();
+        let object_id = world.get_free_object_id();
         create_rendered_object(
             world.get_textures(),
             world.get_images(),
@@ -414,6 +423,11 @@ impl Engine {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
     ) {
+        if self.world_loading {
+            while self.avatar_thread_rx.try_recv().is_ok() {}
+            return;
+        }
+
         if let Ok(avatar_update) = self.avatar_thread_rx.try_recv() {
             match avatar_update {
                 AvatarUpdate::RegisterUser(transform, id) => {
@@ -462,7 +476,7 @@ impl Engine {
                         .textures
                         .insert("textures/CG_Dress_Base_color.png".to_string());
 
-                    let object_id = world.get_objects().len();
+                    let object_id = world.get_free_object_id();
 
                     create_rendered_object(
                         world.get_textures(),
@@ -531,6 +545,18 @@ impl Engine {
                         64,
                         bytemuck::cast_slice(normal_ref),
                     );
+                }
+                AvatarUpdate::RemoveUser(object_id) => {
+                    let mut world = self.world_rc.borrow_mut();
+                    if let Some(object) = world.objects.get(&object_id) {
+                        let bindings = object.buffer_bindings;
+                        for vertex_count in
+                            &mut buffer_collection.num_vertices[bindings.num_vertices]
+                        {
+                            *vertex_count = 0;
+                        }
+                    }
+                    world.objects.remove(&object_id);
                 }
             }
         }

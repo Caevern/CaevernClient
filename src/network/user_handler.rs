@@ -1,7 +1,7 @@
 use cgmath::Vector3;
 use futures_util::{FutureExt, SinkExt, StreamExt, TryStreamExt};
 use std::{
-    collections::{HashMap, hash_map::Entry},
+    collections::{HashMap, HashSet, hash_map::Entry},
     f32, println,
     sync::mpsc::{Receiver, Sender},
 };
@@ -68,6 +68,7 @@ pub async fn start_user_handler(
                     }
 
                     UserUpdate::SwitchWorld(world_id) => {
+                        users_loaded.clear();
                         let mut data_sending = vec![7];
                         data_sending.extend_from_slice(&world_id.to_be_bytes());
                         let _ = socket.send(Message::Binary(data_sending.into())).await;
@@ -90,6 +91,7 @@ pub async fn start_user_handler(
                     match data[0] {
                         3 => {
                             let player_amount = (data.len() - 1) / 28;
+                            let mut active_users = HashSet::with_capacity(player_amount);
 
                             for i in 0..player_amount {
                                 let player_id = u32::from_be_bytes([
@@ -98,6 +100,8 @@ pub async fn start_user_handler(
                                     data[(i * 28) + 3],
                                     data[(i * 28) + 4],
                                 ]);
+
+                                active_users.insert(player_id);
 
                                 let transform = Transform::new(
                                     Vector3::new(
@@ -166,6 +170,22 @@ pub async fn start_user_handler(
                                             ))
                                             .expect("Setting avatar position failed");
                                     }
+                                }
+                            }
+
+                            let removed_users: Vec<(u32, usize)> = users_loaded
+                                .iter()
+                                .filter_map(|(player_id, object_id)| {
+                                    (!active_users.contains(player_id))
+                                        .then_some((*player_id, *object_id))
+                                })
+                                .collect();
+                            for (player_id, object_id) in removed_users {
+                                users_loaded.remove(&player_id);
+                                if object_id != 0 {
+                                    avatar_thread_tx
+                                        .send(AvatarUpdate::RemoveUser(object_id))
+                                        .expect("Removing user failed");
                                 }
                             }
                         }
