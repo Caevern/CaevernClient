@@ -308,6 +308,9 @@ impl Engine {
         );
         let buffer_bindings = local_avatar.buffer_bindings;
         world.add_object(local_avatar);
+        buffer_collection.bones[buffer_bindings.bones][self.fallback_skeleton["head"]]
+            .0
+            .scale = Vector3::new(0.0, 0.0, 0.0);
         update_bones(&world, object_id, buffer_bindings, buffer_collection, queue);
         self.local_avatar_id = Some(object_id);
 
