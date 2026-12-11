@@ -130,3 +130,97 @@ pub fn load_scene(path: &str) -> Result<Scene, Box<dyn std::error::Error>> {
     let scene: Scene = serde_json::from_slice(&data)?;
     Ok(scene)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Scene;
+
+    #[test]
+    fn deserializes_scene_defaults() {
+        let scene: Scene = serde_json::from_str(
+            r#"{
+                "name": "Test scene",
+                "creator": "Test author",
+                "spawn": {},
+                "objects": [{
+                    "reference": "models/test.fbx",
+                    "transform": {}
+                }]
+            }"#,
+        )
+        .expect("minimal scene should deserialize");
+
+        assert_eq!(scene.name, "Test scene");
+        assert_eq!(scene.creator, "Test author");
+        assert_eq!(scene.cae_files, Vec::<String>::new());
+        assert_eq!(scene.module_files, Vec::<String>::new());
+        assert_eq!(scene.spawn.position, [0.0, 0.0, 0.0]);
+        assert_eq!(scene.spawn.rotation, [0.0, 0.0, 0.0]);
+
+        let object = &scene.objects[0];
+        assert_eq!(object.name, "unnamed");
+        assert!(object.is_static);
+        assert!(!object.render_bones);
+        assert_eq!(object.texture, "textures/missing.png");
+        assert_eq!(object.color, [1.0, 1.0, 1.0]);
+        assert_eq!(object.transform.position, [0.0, 0.0, 0.0]);
+        assert_eq!(object.transform.rotation, [0.0, 0.0, 0.0]);
+        assert_eq!(object.transform.scale, [1.0, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn deserializes_explicit_scene_values() {
+        let scene: Scene = serde_json::from_str(
+            r#"{
+                "name": "Configured scene",
+                "creator": "Tester",
+                "spawn": {
+                    "position": [1.0, 2.0, 3.0],
+                    "rotation": [4.0, 5.0, 6.0]
+                },
+                "cae_files": ["world.cae"],
+                "module_files": ["module.wasm"],
+                "objects": [{
+                    "name": "crate",
+                    "tags": ["interactive"],
+                    "is_static": false,
+                    "render_bones": true,
+                    "reference": "models/crate.fbx",
+                    "texture": "textures/crate.png",
+                    "materials": [{"name": "metal", "texture": "textures/metal.png"}],
+                    "color": [0.1, 0.2, 0.3],
+                    "skeleton": [{"body_part": "hand", "bone_name": "Hand.L"}],
+                    "displace": "textures/crate-height.png",
+                    "transform": {
+                        "position": [7.0, 8.0, 9.0],
+                        "rotation": [10.0, 11.0, 12.0],
+                        "scale": [2.0, 3.0, 4.0]
+                    }
+                }]
+            }"#,
+        )
+        .expect("configured scene should deserialize");
+
+        assert_eq!(scene.spawn.position, [1.0, 2.0, 3.0]);
+        assert_eq!(scene.spawn.rotation, [4.0, 5.0, 6.0]);
+        assert_eq!(scene.cae_files, vec!["world.cae"]);
+        assert_eq!(scene.module_files, vec!["module.wasm"]);
+
+        let object = &scene.objects[0];
+        assert_eq!(object.name, "crate");
+        assert_eq!(object.tags, vec!["interactive"]);
+        assert!(!object.is_static);
+        assert!(object.render_bones);
+        assert_eq!(object.materials[0].texture, "textures/metal.png");
+        assert_eq!(object.skeleton[0].bone_name, "Hand.L");
+        assert_eq!(object.displace, "textures/crate-height.png");
+        assert_eq!(object.transform.scale, [2.0, 3.0, 4.0]);
+    }
+
+    #[test]
+    fn rejects_scene_without_required_fields() {
+        let result = serde_json::from_str::<Scene>(r#"{"name":"incomplete"}"#);
+
+        assert!(result.is_err());
+    }
+}
