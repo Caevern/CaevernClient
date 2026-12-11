@@ -7,16 +7,20 @@
         "rotation": [0, -45, 0]
     },
 
-    "cae_files": [
-    ],
+    "cae_files": [],
     "module_files": [
         "modules/caevern_portal_module.wasm"
     ],
     "objects": [
         {
+            "is_static": false, "reference": "models/island.fbx",
+            "transform": {"position": [0, 0, 0], "scale": [0.1, 0.1, 0.1]},
+            "texture": "textures/ground.jpg", "color": [0.5, 0.5, 0.5]
+        },
+        {
             "is_static": false, "reference": "models/gate.fbx",
             "transform": {"position": [6, -0.2, 2], "scale": [0.002, 0.00245, 0.002]},
-            "color": [0.1, 0.0, 0.0], "name": "portal",
+            "color": [0.1, 0.0, 0.0], "name": "portal", "tags": ["world_1"],
             "texture": "textures/white.png"
         }
     ]

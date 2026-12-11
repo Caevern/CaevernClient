@@ -208,6 +208,9 @@ impl World {
                 let mut object =
                     Object::create(object_type, create_vertices_skinned(&model_parsed.vertices));
                 object.set_name(&scene_object.name);
+                for tag in scene_object.tags {
+                    object.add_tag(tag);
+                }
 
                 object.set_position(
                     scene_object.transform.position[0],

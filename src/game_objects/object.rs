@@ -40,6 +40,7 @@ pub struct Object {
     skeleton: HashMap<String, usize>,
     movable: bool,
     name: String,
+    tags: Vec<String>,
     needs_update: bool,
     pub canvas: Option<Canvas>,
     pub buffer_bindings: BufferBindings,
@@ -65,6 +66,7 @@ impl Object {
             skeleton: HashMap::new(),
             movable: false,
             name: "unnamed".to_string(),
+            tags: Vec::new(),
             needs_update: false,
             canvas: None,
             buffer_bindings: BufferBindings::empty(),
@@ -76,6 +78,13 @@ impl Object {
     }
     pub fn needs_update(&self) -> bool {
         self.needs_update
+    }
+
+    pub fn add_tag(&mut self, tag: String) {
+        self.tags.push(tag);
+    }
+    pub fn get_tags(&self) -> &[String] {
+        &self.tags
     }
 
     pub fn add_material(&mut self, material: Material, name: String) {
