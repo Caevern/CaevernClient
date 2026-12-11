@@ -177,7 +177,7 @@ impl Engine {
                 EngineCommand::ConnectWorld(address) => {
                     println!("Module requested world connection: {address}");
 
-                    self.load_world_data();
+                    self.load_world_data(address);
                 }
                 EngineCommand::LoadWorldData(world) => {
                     println!("Loading world data");
@@ -199,9 +199,13 @@ impl Engine {
         }
     }
 
-    pub fn load_world_data(&mut self) {
+    pub fn load_world_data(&mut self, address: u32) {
         self.modules.clear();
-        get_world(self.engine_command_tx.clone(), self.server_url.clone(), 1);
+        get_world(
+            self.engine_command_tx.clone(),
+            self.server_url.clone(),
+            address,
+        );
     }
 
     pub fn load_new_world(
