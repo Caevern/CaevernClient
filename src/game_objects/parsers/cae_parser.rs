@@ -45,8 +45,14 @@ fn read_string<R: Read>(reader: &mut R) -> String {
         .read_exact(&mut bytes)
         .expect("Failed to read string");
 
-    String::from_utf8(bytes.into_iter().map(|b| b.to_ascii_lowercase()).collect())
-        .expect("Failed to create string")
+    String::from_utf8(
+        bytes
+            .into_iter()
+            .filter(|byte| *byte >= 32)
+            .map(|byte| byte.to_ascii_lowercase())
+            .collect(),
+    )
+    .expect("Failed to create string")
 }
 
 fn read_mesh<R: Read>(mut reader: &mut R) -> (Vec<SkinnedVertex>, String) {
@@ -271,9 +277,7 @@ pub fn parse_cae(path: &str) -> (Vec<Object>, HashMap<String, Material>) {
                 .read_exact(&mut texture_data)
                 .expect("Failed to read texture data");
 
-            let image = image::load_from_memory(&texture_data).expect("Failed to decode texture");
-
-            material_object.set_image(Some(image));
+            material_object.set_image_data(texture_data);
         }
 
         materials.insert(material_name, material_object);

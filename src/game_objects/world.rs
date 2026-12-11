@@ -1,6 +1,8 @@
 use std::{
     collections::{HashMap, HashSet},
     println,
+    sync::mpsc::{self, Receiver, Sender},
+    thread,
 };
 
 use cgmath::Vector3;
@@ -13,8 +15,19 @@ use crate::{
         scene::{Scene, load_scene},
     },
     renderer::{transform::Transform, vertex::create_vertices_skinned},
+    setup::assets::Assets,
     ui::tablet_frame::create_tablet_frame,
 };
+
+type ImageLoadRequest = (String, Vec<u8>);
+type ImageLoadResult = (String, Result<image::DynamicImage, String>);
+
+fn unknown_image() -> image::DynamicImage {
+    let data = Assets::get("textures/missing.png")
+        .expect("missing texture must be embedded")
+        .data;
+    image::load_from_memory(&data).expect("missing texture must be decodable")
+}
 
 pub struct World {
     pub objects: HashMap<usize, Object>,
@@ -22,16 +35,36 @@ pub struct World {
     pub images: HashMap<String, image::DynamicImage>,
     pub player_position: Vector3<f32>,
     pub modules: Vec<String>,
+    image_load_tx: Sender<ImageLoadRequest>,
+    image_load_rx: Receiver<ImageLoadResult>,
     cameras: Vec<Object>,
 }
 impl Default for World {
     fn default() -> Self {
+        let (image_load_tx, image_load_rx) = mpsc::channel::<ImageLoadRequest>();
+        let (image_result_tx, image_result_rx) = mpsc::channel::<ImageLoadResult>();
+
+        thread::spawn(move || {
+            while let Ok((name, data)) = image_load_rx.recv() {
+                let result = image::load_from_memory(&data)
+                    .map_err(|error| format!("failed to decode image {name}: {error}"));
+                let resized = result.map(|image| {
+                    image.resize_exact(512, 512, image::imageops::FilterType::Triangle)
+                });
+                if image_result_tx.send((name, resized)).is_err() {
+                    break;
+                }
+            }
+        });
+
         Self {
             objects: HashMap::new(),
             textures: HashSet::new(),
             images: HashMap::new(),
             player_position: Vector3::new(0.0, 0.0, 0.0),
             modules: Vec::new(),
+            image_load_tx,
+            image_load_rx: image_result_rx,
             cameras: Vec::new(),
         }
     }
@@ -95,6 +128,22 @@ impl World {
     pub fn clear_images(&mut self) {
         self.images.clear();
     }
+
+    pub fn poll_loaded_images(&mut self) -> Vec<String> {
+        let mut loaded_images = Vec::new();
+        while let Ok((name, result)) = self.image_load_rx.try_recv() {
+            match result {
+                Ok(image) => {
+                    println!("Image decoded: {name}");
+                    self.images.insert(name.clone(), image);
+                    loaded_images.push(name);
+                }
+                Err(error) => println!("{error}"),
+            }
+        }
+        loaded_images
+    }
+
     pub fn clear_vertices(&mut self) {
         for object in self.objects.values_mut() {
             object.clear_vertices();
@@ -118,8 +167,13 @@ impl World {
             self.add_object(object);
         }
 
-        for (name, material) in objects.1 {
-            if let Some(image) = material.image {
+        for (name, mut material) in objects.1 {
+            if let Some(image_data) = material.image_data.take() {
+                self.images.insert(name.clone(), unknown_image());
+                self.image_load_tx
+                    .send((name, image_data))
+                    .expect("image loader thread stopped");
+            } else if let Some(image) = material.image.take() {
                 self.images.insert(name, image);
             }
         }

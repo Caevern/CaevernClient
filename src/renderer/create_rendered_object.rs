@@ -38,7 +38,8 @@ pub fn create_rendered_object(
     for (name, image) in images {
         buffer_collection
             .textures
-            .insert(name.to_string(), TextureObject::from_image(image, device));
+            .entry(name.to_string())
+            .or_insert_with(|| TextureObject::from_image(image, device));
     }
 
     let meshes = object.get_vertices();
@@ -156,6 +157,15 @@ pub fn create_rendered_object(
         let texture_object;
         if material_found_texture == "Image"
             && let Some(texture) = buffer_collection.textures.get(material_string.as_str())
+        {
+            texture_object = texture;
+        } else if material_found_texture == "Image"
+            && let Some(image_name) = images.keys().find(|image_name| {
+                image_name
+                    .trim()
+                    .eq_ignore_ascii_case(material_string.trim())
+            })
+            && let Some(texture) = buffer_collection.textures.get(image_name)
         {
             texture_object = texture;
         } else if material_found_texture == "Image"

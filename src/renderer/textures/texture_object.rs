@@ -70,4 +70,25 @@ impl TextureObject {
             texture_height: height,
         }
     }
+
+    /// Must be an image of size 512 by 512 pixels.
+    pub fn replace_image(&mut self, image: &DynamicImage, queue: &wgpu::Queue) {
+        self.texture_rgba = image.to_rgba8().into_raw();
+
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &self.texture_rgba,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4 * self.texture_width),
+                rows_per_image: Some(self.texture_height),
+            },
+            self.texture_size,
+        );
+    }
 }
