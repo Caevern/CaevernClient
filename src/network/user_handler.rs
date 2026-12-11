@@ -22,14 +22,17 @@ pub async fn start_user_handler(
 ) {
     tokio::spawn(async move {
         let mut users_loaded = HashMap::new();
+        let mut pending_job = None;
 
         loop {
-            if let Ok(mut job) = data_thread_rx.recv() {
-                if let UserUpdate::SendUserPosition(_) = job {
+            let job = pending_job.take().or_else(|| data_thread_rx.recv().ok());
+            if let Some(mut job) = job {
+                if matches!(job, UserUpdate::SendUserPosition(_)) {
                     while let Ok(newer_job) = data_thread_rx.try_recv() {
-                        job = newer_job;
-
-                        if !matches!(job, UserUpdate::SendUserPosition(_)) {
+                        if matches!(newer_job, UserUpdate::SendUserPosition(_)) {
+                            job = newer_job;
+                        } else {
+                            pending_job = Some(newer_job);
                             break;
                         }
                     }
@@ -62,6 +65,12 @@ pub async fn start_user_handler(
 
                     UserUpdate::UpdateAvatarId(temp_user_id, object_id) => {
                         users_loaded.insert(temp_user_id, object_id);
+                    }
+
+                    UserUpdate::SwitchWorld(world_id) => {
+                        let mut data_sending = vec![7];
+                        data_sending.extend_from_slice(&world_id.to_be_bytes());
+                        let _ = socket.send(Message::Binary(data_sending.into())).await;
                     }
 
                     UserUpdate::SendReadySignal => {

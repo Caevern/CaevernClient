@@ -25,7 +25,7 @@ use crate::{
     network::{
         avatar_updates::AvatarUpdate,
         get_world::get_world,
-        user_updates::UserUpdate::{self, UpdateAvatarId},
+        user_updates::UserUpdate::{self, SwitchWorld, UpdateAvatarId},
     },
     physics::{
         gravity::apply_gravity,
@@ -215,6 +215,9 @@ impl Engine {
 
     pub fn load_world_data(&mut self, address: u32) {
         self.modules.clear();
+        self.data_thread_tx
+            .send(SwitchWorld(address))
+            .expect("Sending world switch to the server failed");
         get_world(
             self.engine_command_tx.clone(),
             self.server_url.clone(),
