@@ -7,11 +7,13 @@ use winit::icon::{Icon, RgbaIcon};
 use crate::game_objects::world::World;
 use crate::interract::input_state::InputState;
 use crate::renderer::game_window::GameWindow;
+use crate::setup::assets::Assets;
 use crate::setup::engine_arguments::EngineArguments;
 
 fn load_icon() -> Option<Icon> {
-    let image = image::open("assets/icons/icon.png")
-        .expect("Failed to load window icon")
+    let icon_data = Assets::get("icons/icon.png").expect("Window icon must be embedded");
+    let image = image::load_from_memory(&icon_data.data)
+        .expect("Failed to decode window icon")
         .into_rgba8();
     let (width, height) = image.dimensions();
 
