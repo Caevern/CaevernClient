@@ -16,7 +16,8 @@ use crate::{
         object::{Object, ObjectType},
         parsers::{
             cae_parser::{parse_cae, parse_cae_bytes},
-            fbx_parser::parse,
+            fbx_parser::{parse, parse_bytes},
+            parsed_mesh::ParsedMesh,
         },
         scene::{Scene, load_scene},
     },
@@ -24,6 +25,15 @@ use crate::{
     setup::assets::Assets,
     ui::tablet_frame::create_tablet_frame,
 };
+
+pub const REMOTE_TEXTURE_PREFIX: &str = "remote:";
+
+#[derive(Default)]
+pub struct RemoteAssets {
+    pub cae_files: HashMap<String, Vec<u8>>,
+    pub models: HashMap<String, Vec<u8>>,
+    pub textures: HashMap<String, image::DynamicImage>,
+}
 
 type ImageLoadRequest = (String, Vec<u8>);
 type ImageLoadResult = (String, Result<image::DynamicImage, String>);
@@ -161,7 +171,6 @@ impl World {
         while let Ok((name, result)) = self.image_load_rx.try_recv() {
             match result {
                 Ok(image) => {
-                    println!("Image decoded: {name}");
                     self.images.insert(name.clone(), image);
                     loaded_images.push(name);
                 }
@@ -227,18 +236,42 @@ impl World {
     }
 
     pub fn load_from_scene(&mut self, scene: Scene) {
-        self.load_from_scene_with_cae(scene, &HashMap::new());
+        self.load_from_scene_with_assets(scene, &RemoteAssets::default());
     }
 
-    pub fn load_from_scene_with_cae(
-        &mut self,
-        scene: Scene,
-        remote_cae_files: &HashMap<String, Vec<u8>>,
-    ) {
+    fn parse_model(
+        reference: &str,
+        transform: Transform,
+        color: [f32; 3],
+        remote: &RemoteAssets,
+    ) -> ParsedMesh {
+        match remote.models.get(reference) {
+            Some(data) => parse_bytes(data, transform, color),
+            None => parse(reference, transform, color),
+        }
+    }
+
+    fn resolve_texture(&mut self, name: &str, remote: &RemoteAssets) -> String {
+        if let Some(image) = remote.textures.get(name) {
+            let key = format!("{REMOTE_TEXTURE_PREFIX}{name}");
+            self.images
+                .entry(key.clone())
+                .or_insert_with(|| image.clone());
+            key
+        } else if Assets::get(name).is_some() {
+            self.textures.insert(name.to_string());
+            name.to_string()
+        } else {
+            println!("Texture {name} is neither on the server nor embedded, using missing texture");
+            "textures/missing.png".to_string()
+        }
+    }
+
+    pub fn load_from_scene_with_assets(&mut self, scene: Scene, remote: &RemoteAssets) {
         self.modules = scene.module_files.clone();
 
         for cae_file in &scene.cae_files {
-            if let Some(data) = remote_cae_files.get(cae_file) {
+            if let Some(data) = remote.cae_files.get(cae_file) {
                 self.load_from_cae_bytes(data);
             } else {
                 self.load_from_cae(cae_file);
@@ -249,7 +282,7 @@ impl World {
 
         for scene_object in scene.objects {
             if scene_object.is_static {
-                let model_parsed = parse(
+                let model_parsed = Self::parse_model(
                     &scene_object.reference,
                     Transform::new(
                         Vector3::new(
@@ -269,6 +302,7 @@ impl World {
                         ),
                     ),
                     scene_object.color,
+                    remote,
                 );
 
                 let mut vertices = create_vertices_skinned(&model_parsed.vertices);
@@ -284,24 +318,25 @@ impl World {
                     "caevern.material{}",
                     static_world_object.get_materials().len()
                 );
-                let mut object_material = Material::from_texture(&scene_object.texture);
-                self.textures.insert(scene_object.texture);
+                let texture = self.resolve_texture(&scene_object.texture, remote);
+                let mut object_material = Material::from_texture(&texture);
                 if !scene_object.displace.is_empty() {
-                    object_material.set_displacement(&scene_object.displace);
-                    self.textures.insert(scene_object.displace);
+                    let displace = self.resolve_texture(&scene_object.displace, remote);
+                    object_material.set_displacement(&displace);
                 }
                 for material in scene_object.materials {
+                    let texture = self.resolve_texture(&material.texture, remote);
                     static_world_object
-                        .add_material(Material::from_texture(&material.texture), material.name);
-                    self.textures.insert(material.texture);
+                        .add_material(Material::from_texture(&texture), material.name);
                 }
                 static_world_object.add_material(object_material, material_name);
                 static_world_object.add_meshes(vertices);
             } else {
-                let model_parsed = parse(
+                let model_parsed = Self::parse_model(
                     &scene_object.reference,
                     Transform::zero(),
                     scene_object.color,
+                    remote,
                 );
 
                 let object_type = if scene_object.name == "skybox" {
@@ -390,12 +425,12 @@ impl World {
                 }
 
                 for material in scene_object.materials {
-                    object.add_material(Material::from_texture(&material.texture), material.name);
-                    self.textures.insert(material.texture);
+                    let texture = self.resolve_texture(&material.texture, remote);
+                    object.add_material(Material::from_texture(&texture), material.name);
                 }
 
-                object.set_default_texture(&scene_object.texture);
-                self.textures.insert(scene_object.texture);
+                let texture = self.resolve_texture(&scene_object.texture, remote);
+                object.set_default_texture(&texture);
 
                 self.add_object(object);
             }

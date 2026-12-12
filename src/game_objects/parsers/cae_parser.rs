@@ -125,7 +125,6 @@ fn read_object<R: Read>(
     _color: (f32, f32, f32),
 ) -> (Vec<SkinnedVertex>, String) {
     let mesh_name = read_string(&mut reader);
-    println!("mesh {i}: {mesh_name}");
 
     if let Some(mesh_data) = meshes.get(&mesh_name) {
         let mut mesh = mesh_data.clone();
@@ -185,7 +184,6 @@ fn create_object<R: Read>(
     materials: &HashMap<String, Material>,
 ) -> Object {
     let object_name = read_string(&mut reader);
-    println!("object_name: {object_name}");
 
     let object_position = read_vec3(&mut reader);
     let object_rotation = read_vec3(&mut reader);
@@ -193,7 +191,6 @@ fn create_object<R: Read>(
 
     let material_name = read_string(&mut reader);
     //let material = Material::from_texture(&material_name);
-    println!("material_name: {material_name}");
 
     let mut color = (1.0, 1.0, 1.0);
 
@@ -252,8 +249,6 @@ pub fn parse_cae_bytes(data: &[u8]) -> (Vec<Object>, HashMap<String, Material>) 
         let original_name = read_string(&mut reader);
         let mesh_name = format!("{}@{}", original_name, i);
         let mesh = read_mesh(&mut reader);
-
-        println!("mesh_name: {mesh_name}");
         meshes.insert(mesh_name, mesh);
     }
 
@@ -261,7 +256,6 @@ pub fn parse_cae_bytes(data: &[u8]) -> (Vec<Object>, HashMap<String, Material>) 
     let mut materials = HashMap::new();
     for _ in 0..material_count {
         let material_name = read_string(&mut reader);
-        println!("{}", material_name);
 
         let r = read_f32(&mut reader).expect("Failed to read r");
         let g = read_f32(&mut reader).expect("Failed to read g");
@@ -288,7 +282,6 @@ pub fn parse_cae_bytes(data: &[u8]) -> (Vec<Object>, HashMap<String, Material>) 
     }
 
     let object_count = read_u32(&mut reader).expect("Failed to read object count");
-    println!("\nobject_count: {object_count}");
 
     let mut objects = Vec::new();
     for _ in 0..object_count {
