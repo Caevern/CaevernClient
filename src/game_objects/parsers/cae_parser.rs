@@ -119,10 +119,8 @@ fn read_mesh<R: Read>(mut reader: &mut R) -> (Vec<SkinnedVertex>, String) {
 
 fn read_object<R: Read>(
     mut reader: &mut R,
-    i: u32,
     meshes: &HashMap<String, (Vec<SkinnedVertex>, String)>,
     materials: &HashMap<String, Material>,
-    _color: (f32, f32, f32),
 ) -> (Vec<SkinnedVertex>, String) {
     let mesh_name = read_string(&mut reader);
 
@@ -162,13 +160,12 @@ fn read_object_data<R: Read>(
     mut reader: &mut R,
     meshes_found: &HashMap<String, (Vec<SkinnedVertex>, String)>,
     materials: &HashMap<String, Material>,
-    color: (f32, f32, f32),
 ) -> ParsedMesh {
     let mesh_count = read_u32(&mut reader).expect("Failed to read mesh count");
     let mut meshes = Vec::new();
 
-    for j in 0..mesh_count {
-        let mesh = read_object(&mut reader, j, meshes_found, materials, color);
+    for _ in 0..mesh_count {
+        let mesh = read_object(&mut reader, meshes_found, materials);
         meshes.push(mesh);
     }
 
@@ -183,27 +180,14 @@ fn create_object<R: Read>(
     meshes: &HashMap<String, (Vec<SkinnedVertex>, String)>,
     materials: &HashMap<String, Material>,
 ) -> Object {
-    let object_name = read_string(&mut reader);
+    let _object_name = read_string(&mut reader);
 
     let object_position = read_vec3(&mut reader);
     let object_rotation = read_vec3(&mut reader);
     let object_scale = read_vec3(&mut reader);
 
-    let material_name = read_string(&mut reader);
-    //let material = Material::from_texture(&material_name);
-
-    let mut color = (1.0, 1.0, 1.0);
-
-    if material_name != "missing" {
-        let r = read_f32(&mut reader).expect("Failed to read r");
-        let g = read_f32(&mut reader).expect("Failed to read g");
-        let b = read_f32(&mut reader).expect("Failed to read b");
-        let _ = read_f32(&mut reader).expect("Failed to read a");
-
-        color = (r, g, b);
-    }
-
-    let mesh_data = read_object_data(reader, meshes, materials, color);
+    let _material_name = read_string(&mut reader);
+    let mesh_data = read_object_data(reader, meshes, materials);
 
     let mut object = Object::create(
         ObjectType::Mesh,
