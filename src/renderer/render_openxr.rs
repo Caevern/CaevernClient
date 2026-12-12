@@ -20,7 +20,7 @@ use crate::renderer::default_elements::register_default_textures;
 use crate::renderer::pipelines::displacement_default::create_pipeline;
 use crate::renderer::render_scene::render_scene;
 use crate::renderer::textures::texture_object::TextureObject;
-use crate::renderer::transforms::{fov_to_projection, get_eye_view_matrix, quaternion_to_euler};
+use crate::renderer::transforms::{fov_to_projection, get_eye_view_matrix};
 use crate::renderer::vertex::Vertex;
 use crate::renderer::{transforms, vertex};
 use crate::setup::font_character::FontCharacter;
@@ -146,14 +146,8 @@ impl RendererOpenXR {
         let mut world = engine.world_rc.borrow_mut();
 
         let player = &engine.player;
-        let forward = Vector3::new(
-            (player.camera.rotation.y + player.camera_offset.rotation.y).cos()
-                * (player.camera.rotation.x + player.camera_offset.rotation.x).cos(),
-            (player.camera.rotation.x + player.camera_offset.rotation.x).sin(),
-            (player.camera.rotation.y + player.camera_offset.rotation.y).sin()
-                * (player.camera.rotation.x + player.camera_offset.rotation.x).cos(),
-        )
-        .normalize();
+        let forward = player.forward();
+        let camera_yaw = player.camera_yaw();
 
         if menu_tablet_state == 2 {
             for object_index in 0..world.get_objects().len() {
@@ -168,12 +162,7 @@ impl RendererOpenXR {
                             player.camera.position.y + forward.y,
                             player.camera.position.z + forward.z,
                         ],
-                        [
-                            -(player.camera.rotation.x + player.camera_offset.rotation.x),
-                            -(player.camera.rotation.y + player.camera_offset.rotation.y)
-                                + std::f32::consts::FRAC_PI_2,
-                            -(player.camera.rotation.z + player.camera_offset.rotation.z),
-                        ],
+                        player.facing_object_rotation(),
                         [1.0, 1.0, 1.0],
                     );
                     let normal_mat = (model_mat.invert().unwrap()).transpose();
@@ -224,12 +213,7 @@ impl RendererOpenXR {
                 {
                     let model_mat = transforms::create_transforms(
                         [0.0, -10.0, 0.0],
-                        [
-                            -(player.camera.rotation.x + player.camera_offset.rotation.x),
-                            -(player.camera.rotation.y + player.camera_offset.rotation.y)
-                                + std::f32::consts::FRAC_PI_2,
-                            -(player.camera.rotation.z + player.camera_offset.rotation.z),
-                        ],
+                        player.facing_object_rotation(),
                         [1.0, 1.0, 1.0],
                     );
                     let normal_mat = (model_mat.invert().unwrap()).transpose();
@@ -325,15 +309,13 @@ impl RendererOpenXR {
                 }
 
                 let position = [
-                    object.get_position().x + player.camera.position.x
-                        - player.camera.rotation.y.cos() * 0.1,
+                    object.get_position().x + player.camera.position.x - camera_yaw.cos() * 0.1,
                     object.get_position().y + player.camera.position.y,
-                    object.get_position().z + player.camera.position.z
-                        - player.camera.rotation.y.sin() * 0.1,
+                    object.get_position().z + player.camera.position.z - camera_yaw.sin() * 0.1,
                 ];
                 let rotation = [
                     object.get_rotation().x,
-                    object.get_rotation().y - player.camera.rotation.y + f32::consts::FRAC_PI_2,
+                    object.get_rotation().y - camera_yaw + f32::consts::FRAC_PI_2,
                     object.get_rotation().z,
                 ];
 
@@ -493,13 +475,7 @@ impl RendererOpenXR {
                 left_eye_orientation.z,
             );
 
-            let left_eye_euler = quaternion_to_euler(left_eye_rotation);
-
-            player.camera_offset.rotation = Vector3 {
-                x: left_eye_euler.0,
-                y: left_eye_euler.1,
-                z: left_eye_euler.2,
-            };
+            player.camera_offset.rotation = left_eye_rotation;
             player.camera_offset.position = Vector3 {
                 x: left_eye_position.x,
                 y: left_eye_position.y,
@@ -520,11 +496,8 @@ impl RendererOpenXR {
                     });
 
             let left_proj = fov_to_projection(views[0].fov, 0.1, 1000.0);
-            let left_view = get_eye_view_matrix(
-                player.camera.position,
-                player.camera.rotation.y,
-                views[0].pose,
-            );
+            let camera_yaw = player.camera_yaw();
+            let left_view = get_eye_view_matrix(player.camera.position, camera_yaw, views[0].pose);
             let left_view_proj = left_proj * left_view;
             let left_view_proj_ref: &[f32; 16] = left_view_proj.as_ref();
             self.init.queue.write_buffer(
@@ -548,11 +521,7 @@ impl RendererOpenXR {
             self.init.swapchains[0].release_image()?;
 
             let right_proj = fov_to_projection(views[1].fov, 0.1, 1000.0);
-            let right_view = get_eye_view_matrix(
-                player.camera.position,
-                player.camera.rotation.y,
-                views[1].pose,
-            );
+            let right_view = get_eye_view_matrix(player.camera.position, camera_yaw, views[1].pose);
             let right_view_proj = right_proj * right_view;
             let right_vp_ref: &[f32; 16] = right_view_proj.as_ref();
             self.init.queue.write_buffer(
