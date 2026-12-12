@@ -115,7 +115,9 @@ impl World {
     }
 
     pub fn get_free_object_id(&self) -> usize {
-        self.objects.len()
+        (0..=self.objects.len())
+            .find(|index| !self.objects.contains_key(index))
+            .expect("failed to find a free object id")
     }
 
     pub fn get_object(&self, index: usize) -> &Object {
