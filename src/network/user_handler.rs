@@ -23,6 +23,7 @@ pub async fn start_user_handler(
     tokio::spawn(async move {
         let mut users_loaded = HashMap::new();
         let mut pending_job = None;
+        let mut world_ready = true;
 
         loop {
             let job = pending_job.take().or_else(|| data_thread_rx.recv().ok());
@@ -69,6 +70,7 @@ pub async fn start_user_handler(
 
                     UserUpdate::SwitchWorld(world_id) => {
                         users_loaded.clear();
+                        world_ready = false;
                         let mut data_sending = vec![7];
                         data_sending.extend_from_slice(&world_id.to_be_bytes());
                         let _ = socket.send(Message::Binary(data_sending.into())).await;
@@ -76,6 +78,8 @@ pub async fn start_user_handler(
 
                     UserUpdate::SendReadySignal => {
                         println!("SENT READY SIGNAL");
+                        users_loaded.clear();
+                        world_ready = true;
                         let _ = socket.send(Message::Binary(vec![2].into())).await;
                     }
                 }
@@ -89,6 +93,7 @@ pub async fn start_user_handler(
                 let data = result.into_data();
                 if !data.is_empty() {
                     match data[0] {
+                        3 if !world_ready => {}
                         3 => {
                             let player_amount = (data.len() - 1) / 28;
                             let mut active_users = HashSet::with_capacity(player_amount);

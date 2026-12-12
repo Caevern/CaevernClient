@@ -294,6 +294,9 @@ impl<'window> ApplicationHandler for GameWindow<'window> {
                     }
                     PhysicalKey::Code(KeyCode::MetaLeft)
                     | PhysicalKey::Code(KeyCode::MetaRight) => {
+                        self.mouse_locked = false;
+                        self.input.mouse.x = 0.0;
+                        self.input.mouse.y = 0.0;
                         if let Err(err) = self
                             .window
                             .as_ref()
