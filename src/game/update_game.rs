@@ -18,7 +18,7 @@ use crate::{
         object::{Object, ObjectType},
         objects::{player::Player, skeleton::create_skeleton},
         parsers::fbx_parser::parse,
-        world::World,
+        world::{REMOTE_TEXTURE_PREFIX, World},
     },
     interract::input_state::InputState,
     modules::{load_module::load_module, module::Module},
@@ -239,6 +239,9 @@ impl Engine {
         buffer_collection.uniform_bind_groups.clear();
         buffer_collection.num_vertices.clear();
         buffer_collection.model_uniform_buffers.clear();
+        buffer_collection
+            .textures
+            .retain(|name, _| !name.starts_with(REMOTE_TEXTURE_PREFIX));
 
         self.set_world(world, buffer_collection, device, queue);
         self.world_loading = false;
@@ -262,7 +265,6 @@ impl Engine {
                 println!("Image decoded but no GPU texture exists for image key: {image_name}");
                 continue;
             };
-            println!("Replacing image: {image_name}");
             texture.replace_image(image, queue);
         }
     }

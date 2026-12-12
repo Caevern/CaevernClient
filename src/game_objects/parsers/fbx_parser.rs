@@ -552,6 +552,14 @@ pub fn parse(
     global_color: [f32; 3],
 ) -> ParsedMesh {
     let data = Assets::get(path).expect("Failed to get asset").data;
+    parse_bytes(&data, global_transform, global_color)
+}
+
+pub fn parse_bytes(
+    data: &[u8],
+    global_transform: transform::Transform,
+    global_color: [f32; 3],
+) -> ParsedMesh {
     let cursor = Cursor::new(data);
     let mut reader = BufReader::new(cursor);
     let file = File::read_from(&mut reader).expect("Failed to parse FBX file");
