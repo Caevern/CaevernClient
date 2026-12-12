@@ -2,16 +2,9 @@ use cgmath::*;
 
 use crate::{game_objects::objects::player::Player, interract::input_state::InputState};
 
-pub fn get_camera_rotation(player: &Player, mouse: &Vector2<f32>, frame_time: f32) -> (f32, f32) {
-    let mut rotation_x =
-        player.get_camera_transform().rotation.x + mouse.y * (frame_time * player.sensitivity);
-    rotation_x = rotation_x.clamp(
-        -std::f32::consts::FRAC_PI_2 / 1.01,
-        std::f32::consts::FRAC_PI_2 / 1.01,
-    );
-    let rotation_y =
-        player.get_camera_transform().rotation.y - mouse.x * (frame_time * player.sensitivity);
-    (rotation_x, rotation_y)
+pub fn rotate_camera(player: &mut Player, mouse: &Vector2<f32>, frame_time: f32) {
+    let scale = frame_time * player.sensitivity;
+    player.rotate_look(-mouse.x * scale, mouse.y * scale);
 }
 
 pub fn get_camera_movement(
@@ -29,12 +22,8 @@ pub fn get_camera_movement(
         forward_z /= len;
     }
 
-    let right = Vector3::new(
-        (player.camera.rotation.y + player.camera_offset.rotation.y).sin(),
-        0.0,
-        -(player.camera.rotation.y + player.camera_offset.rotation.y).cos(),
-    )
-    .normalize();
+    let yaw = player.view_angles().1;
+    let right = Vector3::new(yaw.sin(), 0.0, -yaw.cos()).normalize();
 
     let mut walking_force = Vector3::new(0.0, 0.0, 0.0);
 

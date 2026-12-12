@@ -155,12 +155,9 @@ impl<'window> RendererWindowed<'window> {
         let mut world = engine.world_rc.borrow_mut();
 
         let player = &engine.player;
-        let forward = Vector3::new(
-            player.camera.rotation.y.cos() * player.camera.rotation.x.cos(),
-            player.camera.rotation.x.sin(),
-            player.camera.rotation.y.sin() * player.camera.rotation.x.cos(),
-        )
-        .normalize();
+        let forward = player.camera_forward();
+        let camera_yaw = player.camera_yaw();
+        let camera_pitch = player.camera_pitch();
 
         if menu_tablet_state == 2 {
             for object_index in 0..world.get_objects().len() {
@@ -173,11 +170,7 @@ impl<'window> RendererWindowed<'window> {
                             player.camera.position.y + forward.y,
                             player.camera.position.z + forward.z,
                         ],
-                        [
-                            -player.camera.rotation.x,
-                            -player.camera.rotation.y + std::f32::consts::FRAC_PI_2,
-                            -player.camera.rotation.z,
-                        ],
+                        player.facing_object_rotation(),
                         [1.0, 1.0, 1.0],
                     );
                     let normal_mat = (model_mat.invert().unwrap()).transpose();
@@ -226,11 +219,7 @@ impl<'window> RendererWindowed<'window> {
                 if object_type == ObjectType::TabletMenu {
                     let model_mat = transforms::create_transforms(
                         [0.0, -10.0, 0.0],
-                        [
-                            -player.camera.rotation.x,
-                            -player.camera.rotation.y + std::f32::consts::FRAC_PI_2,
-                            -player.camera.rotation.z,
-                        ],
+                        player.facing_object_rotation(),
                         [1.0, 1.0, 1.0],
                     );
                     let normal_mat = (model_mat.invert().unwrap()).transpose();
@@ -326,15 +315,13 @@ impl<'window> RendererWindowed<'window> {
                 }*/
 
                 let position = [
-                    object.get_position().x + player.camera.position.x
-                        - player.camera.rotation.y.cos() * 0.1,
+                    object.get_position().x + player.camera.position.x - camera_yaw.cos() * 0.1,
                     object.get_position().y + player.camera.position.y,
-                    object.get_position().z + player.camera.position.z
-                        - player.camera.rotation.y.sin() * 0.1,
+                    object.get_position().z + player.camera.position.z - camera_yaw.sin() * 0.1,
                 ];
                 let rotation = [
                     object.get_rotation().x,
-                    object.get_rotation().y - player.camera.rotation.y + f32::consts::FRAC_PI_2,
+                    object.get_rotation().y - camera_yaw + f32::consts::FRAC_PI_2,
                     object.get_rotation().z,
                 ];
 
@@ -422,8 +409,8 @@ impl<'window> RendererWindowed<'window> {
         };
         let (view_mat, project_mat, _) = transforms::create_view_rotation(
             camera_position,
-            player.camera.rotation.y,
-            player.camera.rotation.x,
+            camera_yaw,
+            camera_pitch,
             up_direction,
             self.init.config.width as f32 / self.init.config.height as f32,
         );

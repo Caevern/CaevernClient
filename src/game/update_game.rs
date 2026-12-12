@@ -6,7 +6,7 @@ use std::{
     sync::mpsc::{self, Receiver, Sender},
 };
 
-use cgmath::{InnerSpace, Matrix, SquareMatrix, Vector3};
+use cgmath::{Matrix, SquareMatrix, Vector3};
 
 use crate::{
     game::{
@@ -29,7 +29,7 @@ use crate::{
     },
     physics::{
         gravity::apply_gravity,
-        movement::{get_camera_movement, get_camera_rotation},
+        movement::{get_camera_movement, rotate_camera},
     },
     renderer::{
         buffer_collection::BufferCollection,
@@ -103,35 +103,27 @@ impl Engine {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
     ) {
-        let updated_camera_rotation = get_camera_rotation(&self.player, &input.mouse, frame_time);
-        self.player.camera.rotation.x = updated_camera_rotation.0;
-        self.player.camera.rotation.y = updated_camera_rotation.1;
+        rotate_camera(&mut self.player, &input.mouse, frame_time);
 
         if input.turn_left {
-            self.player.camera.rotation.y += 0.5 * frame_time;
+            self.player.rotate_look(0.5 * frame_time, 0.0);
         } else if input.turn_right {
-            self.player.camera.rotation.y -= 0.5 * frame_time;
+            self.player.rotate_look(-0.5 * frame_time, 0.0);
         }
 
-        let forward = Vector3::new(
-            (self.player.camera.rotation.y + self.player.camera_offset.rotation.y).cos()
-                * (self.player.camera.rotation.x + self.player.camera_offset.rotation.x).cos(),
-            (self.player.camera.rotation.x + self.player.camera_offset.rotation.x).sin(),
-            (self.player.camera.rotation.y + self.player.camera_offset.rotation.y).sin()
-                * (self.player.camera.rotation.x + self.player.camera_offset.rotation.x).cos(),
-        )
-        .normalize();
+        let forward = self.player.forward();
+        let camera_yaw = self.player.camera_yaw();
 
         let updated_camera_position =
             get_camera_movement(&mut self.player, input, forward, frame_time);
         self.player.camera.position += updated_camera_position;
 
         let player_position = [
-            self.player.camera.position.x - self.player.camera.rotation.y.cos() * 0.1
+            self.player.camera.position.x - camera_yaw.cos() * 0.1
                 + self.player.camera_offset.position.x,
             self.player.camera.position.y - self.player.height
                 + self.player.camera_offset.position.y,
-            self.player.camera.position.z - self.player.camera.rotation.y.sin() * 0.1
+            self.player.camera.position.z - camera_yaw.sin() * 0.1
                 + self.player.camera_offset.position.z,
         ];
 
@@ -144,12 +136,12 @@ impl Engine {
         let mut world = self.world_rc.borrow_mut();
         world.player_position = self.player.camera.position;
 
+        let camera_angles = self.player.camera_angles();
+        let offset_angles = self.player.offset_angles();
         let player_rotation = [
-            -self.player.camera.rotation.x + self.player.camera_offset.rotation.x,
-            -self.player.camera.rotation.y
-                + f32::consts::PI / 2.0
-                + self.player.camera_offset.rotation.y,
-            -self.player.camera.rotation.z + self.player.camera_offset.rotation.z,
+            -camera_angles.0 + offset_angles.0,
+            -camera_angles.1 + f32::consts::PI / 2.0 + offset_angles.1,
+            -camera_angles.2 + offset_angles.2,
         ];
 
         self.update_local_avatar(
@@ -297,7 +289,7 @@ impl Engine {
 
         let local_avatar_transform = Transform::new(
             self.player.camera.position - Vector3::new(0.0, 0.2, 0.0),
-            Vector3::new(0.0, self.player.camera.rotation.y + f32::consts::PI, 0.0),
+            Vector3::new(0.0, self.player.camera_yaw() + f32::consts::PI, 0.0),
             Vector3::new(0.0145, 0.0145, 0.0145),
         );
         let mut local_avatar = self.create_fallback_avatar(local_avatar_transform);
