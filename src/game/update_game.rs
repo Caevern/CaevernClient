@@ -550,11 +550,7 @@ impl Engine {
                     let mut world = self.world_rc.borrow_mut();
                     if let Some(object) = world.objects.get(&object_id) {
                         let bindings = object.buffer_bindings;
-                        for vertex_count in
-                            &mut buffer_collection.num_vertices[bindings.num_vertices]
-                        {
-                            *vertex_count = 0;
-                        }
+                        buffer_collection.num_vertices[bindings.num_vertices].fill(0);
                     }
                     world.objects.remove(&object_id);
                 }
