@@ -293,8 +293,7 @@ impl Engine {
             create_rendered_object(&textures, &images, object, buffer_collection, device, queue);
         }
 
-        //world.clear_images();
-        //world.clear_vertices();
+        world.clear_vertices();
 
         let local_avatar_transform = Transform::new(
             self.player.camera.position - Vector3::new(0.0, 0.2, 0.0),
