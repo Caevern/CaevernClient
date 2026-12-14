@@ -202,6 +202,7 @@ impl Engine {
                 &module_path,
                 self.world_rc.clone(),
                 self.engine_command_tx.clone(),
+                self.server_url.clone(),
             );
             self.modules.push(module);
         }

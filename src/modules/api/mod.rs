@@ -7,4 +7,5 @@ pub mod game_get_tags;
 pub mod game_get_time;
 pub mod game_log;
 pub mod game_set_position;
+pub mod network_cache_world;
 pub mod network_connect;
