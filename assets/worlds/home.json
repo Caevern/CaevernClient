@@ -9,7 +9,8 @@
 
     "cae_files": [],
     "module_files": [
-        "modules/caevern_portal_module.wasm"
+        "modules/caevern_portal_module.wasm",
+        "modules/caevern_mirror_module.wasm"
     ],
     "objects": [
         {
@@ -25,9 +26,9 @@
         },
         {
             "is_static": false, "reference": "models/plane.fbx",
-            "transform": {"position": [0, 1, 6], "scale": [0.01, 0.01, 0.01], "rotation": [-90, 0, 0]},
-            "color": [1.0, 1.0, 1.0], "name": "mirror",
-            "texture": "textures/white.png"
+            "transform": {"position": [0, 1, 6], "scale": [0.01, 0.01, 0.01], "rotation": [90, 180, 0]},
+            "color": [1.0, 1.0, 1.0], "name": "mirror", "tags": ["rotation_0_-90_0"],
+            "texture": "textures/missing.png"
         }
     ]
 }

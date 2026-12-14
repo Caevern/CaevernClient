@@ -71,7 +71,20 @@ impl TextureObject {
         }
     }
 
-    /// Must be an image of size 512 by 512 pixels.
+    pub fn from_render_target(texture: wgpu::Texture, width: u32, height: u32) -> Self {
+        Self {
+            texture,
+            texture_size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            texture_rgba: Vec::new(),
+            texture_width: width,
+            texture_height: height,
+        }
+    }
+
     pub fn replace_image(&mut self, image: &DynamicImage, queue: &wgpu::Queue) {
         self.texture_rgba = image.to_rgba8().into_raw();
 

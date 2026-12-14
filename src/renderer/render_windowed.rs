@@ -14,6 +14,7 @@ use crate::renderer::buffers::bind_group_layout::create_bind_group_layout;
 use crate::renderer::buffers::uniform_buffers::{
     create_fragment_uniform_buffer, create_vertex_uniform_buffer,
 };
+
 use crate::renderer::default_elements::register_default_textures;
 use crate::renderer::pipelines::displacement_default::create_pipeline;
 use crate::renderer::render_scene::render_scene;
@@ -480,7 +481,178 @@ impl<'window> RendererWindowed<'window> {
         self.frame += 1;
     }
 
-    pub fn render(&mut self, depth_texture: &wgpu::Texture) -> Result<(), ()> {
+    fn process_capture_requests(&mut self, engine: &mut Engine) {
+        let (requests, assignments) = {
+            let mut world = engine.world_rc.borrow_mut();
+            (
+                world.take_scene_capture_requests(),
+                world.take_texture_assignments(),
+            )
+        };
+        if requests.is_empty() && assignments.is_empty() {
+            return;
+        }
+
+        let mut encoder =
+            self.init
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("Scene Capture Encoder"),
+                });
+        let mut captured = Vec::new();
+
+        for request in requests {
+            let target = self.init.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("Module Scene Capture"),
+                size: wgpu::Extent3d {
+                    width: 512,
+                    height: 512,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: self.init.config.format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::TEXTURE_BINDING
+                    | wgpu::TextureUsages::COPY_SRC,
+                view_formats: &[],
+            });
+            let depth = self.init.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("Module Scene Capture Depth"),
+                size: wgpu::Extent3d {
+                    width: 512,
+                    height: 512,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Depth24Plus,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                view_formats: &[],
+            });
+
+            let (_, _, view_projection) = transforms::create_view_rotation(
+                Point3::from_vec(request.position),
+                request.rotation.y,
+                request.rotation.x,
+                Vector3::unit_y(),
+                1.0,
+            );
+            let view_projection_ref: &[f32; 16] = view_projection.as_ref();
+            self.init.queue.write_buffer(
+                &self.buffer_collection.vertex_uniform_buffer,
+                64,
+                bytemuck::cast_slice(view_projection_ref),
+            );
+
+            let target_view = target.create_view(&wgpu::TextureViewDescriptor::default());
+            let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
+            render_scene(
+                &mut encoder,
+                &target_view,
+                &depth_view,
+                &self.buffer_collection,
+                &self.pipeline_displacement,
+                &self.pipeline_displacement_bones,
+            );
+            captured.push((
+                request.key,
+                TextureObject::from_render_target(target, 512, 512),
+            ));
+        }
+
+        if !captured.is_empty() {
+            self.init.queue.submit(Some(encoder.finish()));
+            for (key, texture) in captured {
+                self.buffer_collection.textures.insert(key, texture);
+            }
+        }
+
+        if assignments.is_empty() {
+            return;
+        }
+
+        let mut copy_encoder =
+            self.init
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("Module Texture Assignment Encoder"),
+                });
+        let world = engine.world_rc.borrow();
+        for assignment in assignments {
+            let Some(object) = world.objects.get(&assignment.object_id) else {
+                eprintln!("Unknown object id: {}", assignment.object_id);
+                continue;
+            };
+            let Some(target_key) = object
+                .get_materials()
+                .get("default")
+                .map(|material| material.get_texture().to_string())
+            else {
+                eprintln!("Object {} has no default material", assignment.object_id);
+                continue;
+            };
+            if target_key == assignment.texture_key {
+                continue;
+            }
+
+            let Some(target) = self.buffer_collection.textures.remove(&target_key) else {
+                eprintln!("Object texture is not registered: {target_key}");
+                continue;
+            };
+            let extent = target.texture_size;
+            let Some(source) = self.buffer_collection.textures.get(&assignment.texture_key) else {
+                eprintln!("Unknown module texture key: {}", assignment.texture_key);
+                self.buffer_collection.textures.insert(target_key, target);
+                continue;
+            };
+            if source.texture_size != extent {
+                eprintln!(
+                    "Cannot assign {} to {}: texture sizes differ",
+                    assignment.texture_key, target_key
+                );
+                self.buffer_collection.textures.insert(target_key, target);
+                continue;
+            }
+            copy_encoder.copy_texture_to_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &source.texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                wgpu::TexelCopyTextureInfo {
+                    texture: &target.texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                extent,
+            );
+            self.buffer_collection.textures.insert(target_key, target);
+        }
+        self.init.queue.submit(Some(copy_encoder.finish()));
+    }
+
+    pub fn render(&mut self, depth_texture: &wgpu::Texture, engine: &mut Engine) -> Result<(), ()> {
+        self.process_capture_requests(engine);
+
+        let (_, _, view_projection) = transforms::create_view_rotation(
+            Point3::from_vec(engine.player.camera.position),
+            engine.player.camera_yaw(),
+            engine.player.camera_pitch(),
+            Vector3::unit_y(),
+            self.init.config.width as f32 / self.init.config.height as f32,
+        );
+        let view_projection_ref: &[f32; 16] = view_projection.as_ref();
+        self.init.queue.write_buffer(
+            &self.buffer_collection.vertex_uniform_buffer,
+            64,
+            bytemuck::cast_slice(view_projection_ref),
+        );
+
         let output = match self.init.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) => frame,
             wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,

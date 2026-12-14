@@ -6,13 +6,14 @@ use crate::{
     game_objects::world::World,
     modules::{
         api::{
-            game_create_mesh::game_create_mesh, game_create_mesh_indexed::game_create_mesh_indexed,
+            game_capture_scene::game_capture_scene, game_create_mesh::game_create_mesh,
+            game_create_mesh_indexed::game_create_mesh_indexed,
             game_get_element_by_name::game_get_element_by_name,
             game_get_player_position::game_get_player_position,
             game_get_position::game_get_position, game_get_tags::game_get_tags,
-            game_get_time::game_get_time, game_log::game_log, game_set_position::game_set_position,
-            network_cache_world::network_cache_world, network_connect::network_connect,
-            network_is_world_cached::network_is_world_cached,
+            game_get_time::game_get_time, game_log::game_log, game_set_image::game_set_image,
+            game_set_position::game_set_position, network_cache_world::network_cache_world,
+            network_connect::network_connect, network_is_world_cached::network_is_world_cached,
         },
         host::HostState,
         module,
@@ -31,6 +32,12 @@ pub fn load_module(
     let module = Module::new(&engine, asset.data.as_ref()).expect("Failed to load module");
 
     let mut linker = Linker::new(&engine);
+    linker
+        .func_wrap("env", "capture_scene", game_capture_scene)
+        .expect("Failed to add function game_capture_scene");
+    linker
+        .func_wrap("env", "set_image", game_set_image)
+        .expect("Failed to add function game_set_image");
     linker
         .func_wrap("env", "log", game_log)
         .expect("Failed to add function log");

@@ -28,6 +28,17 @@ use crate::{
 
 pub const REMOTE_TEXTURE_PREFIX: &str = "remote:";
 
+pub struct SceneCaptureRequest {
+    pub key: String,
+    pub position: Vector3<f32>,
+    pub rotation: Vector3<f32>,
+}
+
+pub struct TextureAssignment {
+    pub object_id: usize,
+    pub texture_key: String,
+}
+
 #[derive(Default)]
 pub struct RemoteAssets {
     pub cae_files: HashMap<String, Vec<u8>>,
@@ -51,6 +62,8 @@ pub struct World {
     pub images: HashMap<String, image::DynamicImage>,
     pub player_position: Vector3<f32>,
     pub modules: Vec<String>,
+    capture_requests: Vec<SceneCaptureRequest>,
+    texture_assignments: Vec<TextureAssignment>,
     image_load_tx: Sender<ImageLoadRequest>,
     image_load_rx: Receiver<ImageLoadResult>,
     cameras: Vec<Object>,
@@ -98,6 +111,8 @@ impl Default for World {
             images: HashMap::new(),
             player_position: Vector3::new(0.0, 0.0, 0.0),
             modules: Vec::new(),
+            capture_requests: Vec::new(),
+            texture_assignments: Vec::new(),
             image_load_tx,
             image_load_rx: image_result_rx,
             cameras: Vec::new(),
@@ -164,6 +179,22 @@ impl World {
 
     pub fn clear_images(&mut self) {
         self.images.clear();
+    }
+
+    pub fn request_scene_capture(&mut self, request: SceneCaptureRequest) {
+        self.capture_requests.push(request);
+    }
+
+    pub fn assign_texture(&mut self, assignment: TextureAssignment) {
+        self.texture_assignments.push(assignment);
+    }
+
+    pub fn take_scene_capture_requests(&mut self) -> Vec<SceneCaptureRequest> {
+        std::mem::take(&mut self.capture_requests)
+    }
+
+    pub fn take_texture_assignments(&mut self) -> Vec<TextureAssignment> {
+        std::mem::take(&mut self.texture_assignments)
     }
 
     pub fn poll_loaded_images(&mut self) -> Vec<String> {
