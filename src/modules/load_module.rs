@@ -12,6 +12,7 @@ use crate::{
             game_get_position::game_get_position, game_get_tags::game_get_tags,
             game_get_time::game_get_time, game_log::game_log, game_set_position::game_set_position,
             network_cache_world::network_cache_world, network_connect::network_connect,
+            network_is_world_cached::network_is_world_cached,
         },
         host::HostState,
         module,
@@ -63,6 +64,9 @@ pub fn load_module(
     linker
         .func_wrap("env", "cache_world", network_cache_world)
         .expect("Failed to add function network_cache_world");
+    linker
+        .func_wrap("env", "is_world_cached", network_is_world_cached)
+        .expect("Failed to add function network_is_world_cached");
 
     let host_state = HostState {
         world: world_rc,

@@ -28,6 +28,10 @@ pub fn cache_world(server_url: String, world_id: u32) {
     });
 }
 
+pub fn is_world_cached(world_id: u32) -> bool {
+    load_cached_world(world_id).is_some()
+}
+
 pub fn load_cached_world(world_id: u32) -> Option<(Scene, RemoteAssets)> {
     let cache_dir = world_cache_dir();
     let world_path = cache_dir.join(format!("world-{world_id}.json"));
