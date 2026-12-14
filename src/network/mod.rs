@@ -6,3 +6,4 @@ pub mod user_authenticate;
 pub mod user_handler;
 pub mod user_updates;
 pub mod voice;
+pub mod world_cache;

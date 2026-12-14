@@ -14,13 +14,15 @@ pub mod xr;
 use cap::Cap;
 use std::alloc;
 
-use crate::game_objects::world::World;
 use crate::setup::engine_arguments::EngineArguments;
+use crate::{game_objects::world::World, network::world_cache::clear_world_cache};
 
 #[global_allocator]
 static ALLOCATOR: Cap<alloc::System> = Cap::new(alloc::System, usize::MAX);
 
 fn main() {
+    clear_world_cache();
+
     let args: Vec<String> = std::env::args().collect();
     let engine_arguments = EngineArguments::from(&args);
 
