@@ -291,9 +291,9 @@ impl World {
                             scene_object.transform.position[2],
                         ),
                         Vector3::new(
-                            scene_object.transform.rotation[0],
-                            scene_object.transform.rotation[1],
-                            scene_object.transform.rotation[2],
+                            scene_object.transform.rotation[0].to_radians(),
+                            scene_object.transform.rotation[1].to_radians(),
+                            scene_object.transform.rotation[2].to_radians(),
                         ),
                         Vector3::new(
                             scene_object.transform.scale[0],
@@ -358,9 +358,9 @@ impl World {
                     scene_object.transform.position[2],
                 );
                 object.set_rotation(
-                    scene_object.transform.rotation[0],
-                    scene_object.transform.rotation[1],
-                    scene_object.transform.rotation[2],
+                    scene_object.transform.rotation[0].to_radians(),
+                    scene_object.transform.rotation[1].to_radians(),
+                    scene_object.transform.rotation[2].to_radians(),
                 );
                 object.set_scale(
                     scene_object.transform.scale[0],
@@ -445,9 +445,9 @@ impl World {
             scene.spawn.position[2],
         );
         spawn.set_rotation(
-            scene.spawn.rotation[0],
-            scene.spawn.rotation[1],
-            scene.spawn.rotation[2],
+            scene.spawn.rotation[0].to_radians(),
+            scene.spawn.rotation[1].to_radians(),
+            scene.spawn.rotation[2].to_radians(),
         );
         self.add_object(spawn);
     }
