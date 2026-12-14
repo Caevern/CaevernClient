@@ -3,6 +3,7 @@ use wasmtime::Caller;
 
 use crate::{game_objects::world::SceneCaptureRequest, modules::host::HostState};
 
+#[allow(clippy::too_many_arguments)]
 pub fn game_capture_scene(
     mut caller: Caller<'_, HostState>,
     key_ptr: u32,
