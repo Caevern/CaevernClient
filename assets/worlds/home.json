@@ -15,7 +15,7 @@
     "objects": [
         {
             "is_static": false, "reference": "models/island.fbx",
-            "transform": {"position": [0, 0, 0], "scale": [0.1, 0.1, 0.1]},
+            "transform": {"position": [0, -0.2, 0], "scale": [0.1, 0.1, 0.1]},
             "texture": "textures/ground.jpg", "color": [0.5, 0.5, 0.5]
         },
         {
@@ -25,8 +25,8 @@
             "texture": "textures/white.png"
         },
         {
-            "is_static": false, "reference": "models/plane.fbx",
-            "transform": {"position": [0, 1, 6], "scale": [0.01, 0.01, 0.01], "rotation": [90, 180, 0]},
+            "is_static": false, "reference": "models/mirror.fbx",
+            "transform": {"position": [0, 1.5, 6], "scale": [0.02, 0.02, 0.02], "rotation": [0, 180, 0]},
             "color": [1.0, 1.0, 1.0], "name": "mirror", "tags": ["rotation_0_-90_0"],
             "texture": "textures/missing.png"
         }
