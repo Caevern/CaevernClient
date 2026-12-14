@@ -14,21 +14,23 @@ pub fn create_buffer_displacement(
     default_texture_object: &TextureObject,
     vertex_num: usize,
 ) -> (BindGroup, wgpu::Buffer) {
-    queue.write_texture(
-        wgpu::TexelCopyTextureInfo {
-            texture: &default_texture_object.texture,
-            mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
-            aspect: wgpu::TextureAspect::All,
-        },
-        &default_texture_object.texture_rgba,
-        wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(4 * default_texture_object.texture_width),
-            rows_per_image: Some(default_texture_object.texture_height),
-        },
-        default_texture_object.texture_size,
-    );
+    if !default_texture_object.texture_rgba.is_empty() {
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &default_texture_object.texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &default_texture_object.texture_rgba,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4 * default_texture_object.texture_width),
+                rows_per_image: Some(default_texture_object.texture_height),
+            },
+            default_texture_object.texture_size,
+        );
+    }
 
     queue.write_texture(
         wgpu::TexelCopyTextureInfo {

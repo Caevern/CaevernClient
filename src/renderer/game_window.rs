@@ -432,7 +432,7 @@ impl<'window> ApplicationHandler for GameWindow<'window> {
                 self.input.mouse.x = 0.0;
                 self.input.mouse.y = 0.0;
 
-                match renderer.render(self.depth_texture.as_mut().unwrap()) {
+                match renderer.render(self.depth_texture.as_mut().unwrap(), engine) {
                     Ok(_) => {
                         self.window.as_ref().unwrap().request_redraw();
                     }
