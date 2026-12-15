@@ -1,0 +1,33 @@
+{
+  "name": "tablet",
+  "model": "models/tablet.fbx",
+  "texture": "textures/tablet.png",
+  "model_transform": {
+    "position": [0.0, 0.0, 0.05],
+    "rotation": [0.0, 90.0, 0.0],
+    "scale": [0.001, 0.005, 0.005]
+  },
+  "position": [0.0, -10.0, 0.0],
+  "elements": [
+    {
+      "type": "label",
+      "text": "[CLOCK]",
+      "position": [-0.5, 0.3, -0.005]
+    },
+    {
+      "type": "button",
+      "text": "Chat",
+      "position": [-0.5, 0.0, -0.005]
+    },
+    {
+      "type": "label",
+      "text": "FPS: [FPS]",
+      "position": [-0.5, -0.3, -0.005]
+    },
+    {
+      "type": "label",
+      "text": "RAM: [RAM]",
+      "position": [-0.5, -0.2, -0.005]
+    }
+  ]
+}

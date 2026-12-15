@@ -1,4 +1,4 @@
 pub mod canvas;
-pub mod tablet_frame;
+pub mod frame;
 pub mod widget;
 pub mod widgets;
