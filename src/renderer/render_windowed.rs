@@ -31,8 +31,13 @@ pub struct RendererWindowed<'window> {
     pipeline_displacement: wgpu::RenderPipeline,
     pipeline_displacement_bones: wgpu::RenderPipeline,
 
+    capture_pipeline_displacement: wgpu::RenderPipeline,
+    capture_pipeline_displacement_bones: wgpu::RenderPipeline,
+
     frame: usize,
 }
+
+const CAPTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 impl<'window> RendererWindowed<'window> {
     pub async fn new(window: &Arc<dyn Window>) -> Self {
         let init = init_wgpu::InitWgpu::init_wgpu(window).await;
@@ -78,6 +83,19 @@ impl<'window> RendererWindowed<'window> {
             &pipeline_layout,
             &shader_displacement_bones,
             init.config.format,
+        );
+
+        let capture_pipeline_displacement = create_pipeline(
+            &init.device,
+            &pipeline_layout,
+            &shader_displacement,
+            CAPTURE_FORMAT,
+        );
+        let capture_pipeline_displacement_bones = create_pipeline(
+            &init.device,
+            &pipeline_layout,
+            &shader_displacement_bones,
+            CAPTURE_FORMAT,
         );
 
         let vertex_uniform_buffer = create_vertex_uniform_buffer(&init.device);
@@ -135,6 +153,9 @@ impl<'window> RendererWindowed<'window> {
 
             pipeline_displacement,
             pipeline_displacement_bones,
+
+            capture_pipeline_displacement,
+            capture_pipeline_displacement_bones,
 
             frame: 0,
         }
@@ -512,7 +533,7 @@ impl<'window> RendererWindowed<'window> {
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
-                format: self.init.config.format,
+                format: CAPTURE_FORMAT,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                     | wgpu::TextureUsages::TEXTURE_BINDING
                     | wgpu::TextureUsages::COPY_SRC,
@@ -554,8 +575,8 @@ impl<'window> RendererWindowed<'window> {
                 &target_view,
                 &depth_view,
                 &self.buffer_collection,
-                &self.pipeline_displacement,
-                &self.pipeline_displacement_bones,
+                &self.capture_pipeline_displacement,
+                &self.capture_pipeline_displacement_bones,
             );
             captured.push((
                 request.key,
