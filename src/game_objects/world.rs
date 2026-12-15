@@ -23,7 +23,7 @@ use crate::{
     },
     renderer::{transform::Transform, vertex::create_vertices_skinned},
     setup::assets::Assets,
-    ui::tablet_frame::create_tablet_frame,
+    ui::frame::{DEFAULT_FRAME, create_frame, load_frame},
 };
 
 pub const REMOTE_TEXTURE_PREFIX: &str = "remote:";
@@ -42,6 +42,8 @@ pub struct TextureAssignment {
 #[derive(Default)]
 pub struct RemoteAssets {
     pub cae_files: HashMap<String, Vec<u8>>,
+    /// Frame JSON files, keyed by their path in the scene.
+    pub frames: HashMap<String, Vec<u8>>,
     pub models: HashMap<String, Vec<u8>>,
     pub textures: HashMap<String, image::DynamicImage>,
 }
@@ -122,8 +124,11 @@ impl Default for World {
 impl World {
     pub fn new() -> Self {
         let mut default = Self::default();
-        default.load_from_json("worlds/default.json");
-        create_tablet_frame(&mut default);
+        // The frame is created by the scene that gets loaded on top of this one.
+        match load_scene("worlds/default.json") {
+            Ok(scene) => default.add_scene_content(scene, &RemoteAssets::default()),
+            Err(_) => println!("Error while loading scene"),
+        }
         default
     }
 
@@ -270,7 +275,7 @@ impl World {
         self.load_from_scene_with_assets(scene, &RemoteAssets::default());
     }
 
-    fn parse_model(
+    pub(crate) fn parse_model(
         reference: &str,
         transform: Transform,
         color: [f32; 3],
@@ -282,7 +287,7 @@ impl World {
         }
     }
 
-    fn resolve_texture(&mut self, name: &str, remote: &RemoteAssets) -> String {
+    pub(crate) fn resolve_texture(&mut self, name: &str, remote: &RemoteAssets) -> String {
         if let Some(image) = remote.textures.get(name) {
             let key = format!("{REMOTE_TEXTURE_PREFIX}{name}");
             self.images
@@ -299,6 +304,20 @@ impl World {
     }
 
     pub fn load_from_scene_with_assets(&mut self, scene: Scene, remote: &RemoteAssets) {
+        let mut frame_paths = scene.frames.clone();
+        if frame_paths.is_empty() {
+            frame_paths.push(DEFAULT_FRAME.to_string());
+        }
+
+        self.add_scene_content(scene, remote);
+
+        for frame_path in frame_paths {
+            let frame = load_frame(&frame_path, remote);
+            create_frame(self, &frame, remote);
+        }
+    }
+
+    fn add_scene_content(&mut self, scene: Scene, remote: &RemoteAssets) {
         self.modules = scene.module_files.clone();
 
         for cae_file in &scene.cae_files {

@@ -13,6 +13,8 @@ pub struct Scene {
     pub cae_files: Vec<String>,
     #[serde(default = "default_strings")]
     pub module_files: Vec<String>,
+    #[serde(default = "default_strings")]
+    pub frames: Vec<String>,
 
     pub objects: Vec<Object>,
 }
@@ -154,6 +156,7 @@ mod tests {
         assert_eq!(scene.creator, "Test author");
         assert_eq!(scene.cae_files, Vec::<String>::new());
         assert_eq!(scene.module_files, Vec::<String>::new());
+        assert_eq!(scene.frames, Vec::<String>::new());
         assert_eq!(scene.spawn.position, [0.0, 0.0, 0.0]);
         assert_eq!(scene.spawn.rotation, [0.0, 0.0, 0.0]);
 
@@ -180,6 +183,7 @@ mod tests {
                 },
                 "cae_files": ["world.cae"],
                 "module_files": ["module.wasm"],
+                "frames": ["frames/custom.json", "frames/second.json"],
                 "objects": [{
                     "name": "crate",
                     "tags": ["interactive"],
@@ -205,6 +209,10 @@ mod tests {
         assert_eq!(scene.spawn.rotation, [4.0, 5.0, 6.0]);
         assert_eq!(scene.cae_files, vec!["world.cae"]);
         assert_eq!(scene.module_files, vec!["module.wasm"]);
+        assert_eq!(
+            scene.frames,
+            vec!["frames/custom.json", "frames/second.json"]
+        );
 
         let object = &scene.objects[0];
         assert_eq!(object.name, "crate");

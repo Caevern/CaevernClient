@@ -6,6 +6,7 @@ use url::Url;
 use crate::{
     game_objects::{scene::Scene, world::RemoteAssets},
     setup::assets::Assets,
+    ui::frame::Frame,
 };
 
 const MAX_CONCURRENT_DOWNLOADS: usize = 8;
@@ -45,6 +46,13 @@ pub fn load_cached_world(world_id: u32) -> Option<(Scene, RemoteAssets)> {
         remote_assets.cae_files.insert(cae_path.clone(), data);
     }
 
+    for (index, frame_path) in scene.frames.iter().enumerate() {
+        let cached_path = cache_dir.join(format!("world-{world_id}-frame-{index}.json"));
+        if let Ok(data) = fs::read(cached_path) {
+            remote_assets.frames.insert(frame_path.clone(), data);
+        }
+    }
+
     Some((scene, remote_assets))
 }
 
@@ -65,6 +73,16 @@ pub fn cache_world_assets(
         };
         let cached_path = cache_dir.join(format!("world-{world_id}-cae-{index}.cae"));
         fs::write(cached_path, data).map_err(|error| error.to_string())?;
+    }
+
+    for (index, frame_path) in scene.frames.iter().enumerate() {
+        let cached_path = cache_dir.join(format!("world-{world_id}-frame-{index}.json"));
+        match remote_assets.frames.get(frame_path) {
+            Some(data) => fs::write(cached_path, data).map_err(|error| error.to_string())?,
+            None => {
+                let _ = fs::remove_file(cached_path);
+            }
+        }
     }
 
     Ok(())
@@ -95,6 +113,23 @@ pub async fn download_assets(
         }
         for material in &object.materials {
             texture_paths.insert(material.texture.clone());
+        }
+    }
+
+    let frame_paths: HashSet<String> = scene.frames.iter().cloned().collect();
+    for (path, result) in download_files(client, &base_url, frame_paths).await {
+        match result {
+            Ok(data) => match Frame::from_bytes(&data) {
+                Ok(frame) => {
+                    model_paths.insert(frame.model);
+                    texture_paths.insert(frame.texture);
+                    remote_assets.frames.insert(path, data);
+                }
+                Err(error) => println!("Frame {path} from the server is invalid: {error}"),
+            },
+            Err(error) => {
+                println!("Frame {path} not on the server ({error}), trying embedded assets");
+            }
         }
     }
 
