@@ -11,6 +11,8 @@ pub struct InputState {
     pub turn_right: bool,
     pub menu: bool,
     pub mouse: Vector2<f32>,
+    pub cursor_position: Vector2<f32>,
+    pub left_click: bool,
 }
 impl Default for InputState {
     fn default() -> Self {
@@ -24,6 +26,8 @@ impl Default for InputState {
             turn_right: false,
             menu: false,
             mouse: Vector2::new(0.0, 0.0),
+            cursor_position: Vector2::new(0.0, 0.0),
+            left_click: false,
         }
     }
 }

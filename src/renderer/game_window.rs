@@ -223,17 +223,31 @@ impl<'window> ApplicationHandler for GameWindow<'window> {
                 self.window_size = (renderer.init.size.width, renderer.init.size.height);
             }
 
+            WindowEvent::PointerMoved { position, .. } => {
+                if !self.mouse_locked {
+                    self.input.cursor_position.x = position.x as f32;
+                    self.input.cursor_position.y = position.y as f32;
+                }
+            }
+
             WindowEvent::PointerButton {
                 device_id: _,
                 state,
                 button,
-                position: _,
+                position,
                 primary: _,
                 is_macos_activation_click: _,
             } => {
+                let is_left_button = button.mouse_button() == Some(MouseButton::Left);
+                if state.is_pressed() && is_left_button {
+                    self.input.cursor_position.x = position.x as f32;
+                    self.input.cursor_position.y = position.y as f32;
+                    self.input.left_click = true;
+                }
                 if state.is_pressed()
-                    && button.mouse_button() == Some(MouseButton::Left)
+                    && is_left_button
                     && !self.mouse_locked
+                    && self.menu_tablet_state == 0
                 {
                     if let Err(err) = self
                         .window
@@ -421,7 +435,7 @@ impl<'window> ApplicationHandler for GameWindow<'window> {
                     &renderer.init.device,
                     &renderer.init.queue,
                 );
-                renderer.update(frame_time, self.menu_tablet_state, engine);
+                renderer.update(frame_time, self.menu_tablet_state, engine, &self.input);
 
                 if self.menu_tablet_state == 2 {
                     self.menu_tablet_state = 1;
@@ -431,6 +445,7 @@ impl<'window> ApplicationHandler for GameWindow<'window> {
 
                 self.input.mouse.x = 0.0;
                 self.input.mouse.y = 0.0;
+                self.input.left_click = false;
 
                 match renderer.render(self.depth_texture.as_mut().unwrap(), engine) {
                     Ok(_) => {

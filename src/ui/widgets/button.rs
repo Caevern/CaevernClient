@@ -84,6 +84,7 @@ impl Widget for Button {
             ObjectType::Mesh,
             renderer::vertex::create_vertices(&sentence),
         );
+        object.add_tag(String::from("clickable"));
         object.set_default_texture("fonts/NotoSansJP.ttf");
         object
     }

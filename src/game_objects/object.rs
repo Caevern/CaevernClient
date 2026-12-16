@@ -87,6 +87,9 @@ impl Object {
     pub fn get_tags(&self) -> &[String] {
         &self.tags
     }
+    pub fn has_tag(&self, tag: &str) -> bool {
+        self.tags.iter().any(|t| t == tag)
+    }
 
     pub fn add_material(&mut self, material: Material, name: String) {
         self.materials.insert(name, material);

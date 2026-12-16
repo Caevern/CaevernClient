@@ -218,7 +218,9 @@ impl World {
 
     pub fn clear_vertices(&mut self) {
         for object in self.objects.values_mut() {
-            object.clear_vertices();
+            if !object.has_tag("clickable") {
+                object.clear_vertices();
+            }
         }
     }
 

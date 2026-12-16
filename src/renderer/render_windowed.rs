@@ -1,6 +1,6 @@
 use cgmath::*;
 use std::collections::HashMap;
-use std::f32;
+
 use std::sync::Arc;
 use winit::window::Window;
 
@@ -8,7 +8,7 @@ use crate::ALLOCATOR;
 use crate::game::update_bones::update_bones;
 use crate::game::update_game::Engine;
 use crate::game_objects::object::ObjectType;
-use crate::interract::raycast::raycast_grab;
+use crate::interract::{input_state::InputState, raycast::raycast_grab};
 use crate::renderer::buffer_collection::BufferCollection;
 use crate::renderer::buffers::bind_group_layout::create_bind_group_layout;
 use crate::renderer::buffers::uniform_buffers::{
@@ -173,7 +173,13 @@ impl<'window> RendererWindowed<'window> {
         }
     }
 
-    pub fn update(&mut self, frame_time: f32, menu_tablet_state: usize, engine: &mut Engine) {
+    pub fn update(
+        &mut self,
+        frame_time: f32,
+        menu_tablet_state: usize,
+        engine: &mut Engine,
+        input: &InputState,
+    ) {
         let mut world = engine.world_rc.borrow_mut();
 
         let player = &engine.player;
@@ -343,7 +349,7 @@ impl<'window> RendererWindowed<'window> {
                 ];
                 let rotation = [
                     object.get_rotation().x,
-                    object.get_rotation().y - camera_yaw + f32::consts::FRAC_PI_2,
+                    object.get_rotation().y - camera_yaw + std::f32::consts::FRAC_PI_2,
                     object.get_rotation().z,
                 ];
 
@@ -496,6 +502,72 @@ impl<'window> RendererWindowed<'window> {
                         }
                     }
                 }
+            }
+        }
+
+        if input.left_click {
+            println!(
+                "Desktop click at ({}, {}), menu state {}",
+                input.cursor_position.x, input.cursor_position.y, menu_tablet_state
+            );
+        }
+        if input.left_click && (menu_tablet_state == 1 || menu_tablet_state == 2) {
+            let (_, _, view_projection) = transforms::create_view_rotation(
+                Point3::from_vec(player.camera.position),
+                camera_yaw,
+                camera_pitch,
+                Vector3::unit_y(),
+                self.init.config.width as f32 / self.init.config.height as f32,
+            );
+            let tablet_model = transforms::create_transforms(
+                [
+                    player.camera.position.x + forward.x,
+                    player.camera.position.y + forward.y,
+                    player.camera.position.z + forward.z,
+                ],
+                player.facing_object_rotation(),
+                [1.0, 1.0, 1.0],
+            );
+            let mut clicked = None;
+            for (object_id, object) in world.objects.iter() {
+                let has_clickable = object.has_tag("clickable");
+                if !has_clickable {
+                    continue;
+                }
+                let vertex_count: usize = object
+                    .get_vertices()
+                    .iter()
+                    .map(|(vertices, _)| vertices.len())
+                    .sum();
+                if vertex_count == 0 {
+                    continue;
+                }
+                let mut bounds = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+                for (vertices, _) in object.get_vertices() {
+                    for vertex in vertices {
+                        let clip = view_projection * tablet_model * Vector4::from(vertex.position);
+                        let clip_w = clip.w.abs().max(f32::EPSILON);
+                        let screen_x =
+                            (clip.x / clip_w + 1.0) * 0.5 * self.init.config.width as f32;
+                        let screen_y =
+                            (1.0 - clip.y / clip_w) * 0.5 * self.init.config.height as f32;
+                        bounds[0] = bounds[0].min(screen_x);
+                        bounds[1] = bounds[1].min(screen_y);
+                        bounds[2] = bounds[2].max(screen_x);
+                        bounds[3] = bounds[3].max(screen_y);
+                    }
+                }
+                if input.cursor_position.x >= bounds[0]
+                    && input.cursor_position.x <= bounds[2]
+                    && input.cursor_position.y >= bounds[1]
+                    && input.cursor_position.y <= bounds[3]
+                {
+                    clicked = Some(*object_id);
+                    break;
+                }
+            }
+            if let Some(object_id) = clicked {
+                println!("Clicked object {object_id}");
             }
         }
 
