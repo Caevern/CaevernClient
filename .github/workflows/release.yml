@@ -73,6 +73,7 @@ jobs:
                 base-devel \
                 rust \
                 clang \
+                cmake \
                 pkgconf \
                 libx11 \
                 libxi \
