@@ -27,7 +27,7 @@ fn main() {
     let engine_arguments = EngineArguments::from(&args);
 
     let mut world = World::new();
-    world.load_world("worlds/home.json");
+    world.load_world("worlds/core.json");
 
     println!(
         "Memory after startup: {} MB",

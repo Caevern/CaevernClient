@@ -61,7 +61,7 @@ pub struct GameWindow<'window> {
     pub server_url: String,
 
     pub menu_tablet_state: usize,
-    pub home_world: Option<World>,
+    pub core_world: Option<World>,
 }
 
 impl<'window> ApplicationHandler for GameWindow<'window> {
@@ -123,7 +123,7 @@ impl<'window> ApplicationHandler for GameWindow<'window> {
                 self.server_url.clone(),
             );
             engine.set_world(
-                self.home_world.take().unwrap(),
+                self.core_world.take().unwrap(),
                 &mut renderer_openxr.buffer_collection,
                 &renderer_openxr.init.device,
                 &renderer_openxr.init.queue,
@@ -166,9 +166,9 @@ impl<'window> ApplicationHandler for GameWindow<'window> {
                 },
             ));
 
-            //renderer.set_world(self.home_world.clone());
+            //renderer.set_world(self.core_world.clone());
             self.engine.as_mut().unwrap().set_world(
-                self.home_world.take().unwrap(),
+                self.core_world.take().unwrap(),
                 &mut renderer.buffer_collection,
                 &renderer.init.device,
                 &renderer.init.queue,

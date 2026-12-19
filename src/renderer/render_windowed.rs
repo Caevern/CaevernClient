@@ -505,12 +505,6 @@ impl<'window> RendererWindowed<'window> {
             }
         }
 
-        if input.left_click {
-            println!(
-                "Desktop click at ({}, {}), menu state {}",
-                input.cursor_position.x, input.cursor_position.y, menu_tablet_state
-            );
-        }
         if input.left_click && (menu_tablet_state == 1 || menu_tablet_state == 2) {
             let (_, _, view_projection) = transforms::create_view_rotation(
                 Point3::from_vec(player.camera.position),
@@ -567,10 +561,12 @@ impl<'window> RendererWindowed<'window> {
                 }
             }
             if let Some(object_id) = clicked {
-                println!("Clicked object {object_id}");
+                world.trigger_action_for_object(object_id);
             }
         }
 
+        drop(world);
+        engine.process_ui_actions();
         self.frame += 1;
     }
 

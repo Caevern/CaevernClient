@@ -17,6 +17,7 @@ pub struct Button {
     pub position: (f32, f32, f32),
     pub text_color: [f32; 3],
     pub needs_update: bool,
+    pub action: Option<String>,
     object_id: usize,
     font_uvs: HashMap<String, FontCharacter>,
 }
@@ -29,9 +30,14 @@ impl Button {
             position: (0.0, 0.0, 0.0),
             text_color: [1.0, 1.0, 1.0],
             needs_update: false,
+            action: None,
             object_id: 0,
             font_uvs,
         }
+    }
+
+    pub fn set_action(&mut self, action: Option<String>) {
+        self.action = action;
     }
 }
 
@@ -56,6 +62,10 @@ impl Widget for Button {
 
     fn get_id(&self) -> usize {
         self.object_id
+    }
+
+    fn get_action(&self) -> Option<&str> {
+        self.action.as_deref()
     }
 
     fn get_meshes(&self) -> Vec<(Vec<SimpleVertex>, String)> {

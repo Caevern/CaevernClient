@@ -22,8 +22,12 @@ impl Canvas {
 
     pub fn build(&mut self, world: &mut World) {
         for child in self.children.iter_mut() {
-            let object = child.build(world.get_objects().len() + 1);
-            world.add_object_at_index(object, world.get_objects().len() + 1);
+            let object_id = world.get_objects().len() + 1;
+            let object = child.build(object_id);
+            if let Some(action) = child.get_action() {
+                world.register_button_action(object_id, action.to_string());
+            }
+            world.add_object_at_index(object, object_id);
         }
     }
 }
