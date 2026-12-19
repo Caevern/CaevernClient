@@ -128,6 +128,7 @@ impl Engine {
         ];
 
         apply_gravity(&mut self.player, frame_time);
+        self.process_ui_actions();
 
         for module in self.modules.iter_mut() {
             module.update(frame_time);
@@ -196,6 +197,16 @@ impl Engine {
         }
     }
 
+    pub fn process_ui_actions(&mut self) {
+        let actions = self.world_rc.borrow_mut().take_called_actions();
+        for action in actions {
+            match action.as_str() {
+                "core" => self.load_core_world(),
+                _ => println!("Unknown UI action: {action}"),
+            }
+        }
+    }
+
     pub fn load_modules(&mut self, modules: Vec<String>) {
         for module_path in modules {
             let module = load_module(
@@ -219,6 +230,17 @@ impl Engine {
             self.server_url.clone(),
             address,
         );
+    }
+
+    fn load_core_world(&mut self) {
+        self.modules.clear();
+        self.world_loading = true;
+
+        let mut world = World::new();
+        world.load_world("worlds/core.json");
+        self.engine_command_tx
+            .send(EngineCommand::LoadWorldData(Box::new(world)))
+            .expect("Sending local core world load command failed");
     }
 
     pub fn load_new_world(
