@@ -64,6 +64,8 @@ pub struct World {
     pub images: HashMap<String, image::DynamicImage>,
     pub player_position: Vector3<f32>,
     pub modules: Vec<String>,
+    button_actions: HashMap<usize, String>,
+    called_actions: Vec<String>,
     capture_requests: Vec<SceneCaptureRequest>,
     texture_assignments: Vec<TextureAssignment>,
     image_load_tx: Sender<ImageLoadRequest>,
@@ -113,6 +115,8 @@ impl Default for World {
             images: HashMap::new(),
             player_position: Vector3::new(0.0, 0.0, 0.0),
             modules: Vec::new(),
+            button_actions: HashMap::new(),
+            called_actions: Vec::new(),
             capture_requests: Vec::new(),
             texture_assignments: Vec::new(),
             image_load_tx,
@@ -162,6 +166,20 @@ impl World {
     }
     pub fn get_objects(&self) -> &HashMap<usize, Object> {
         &self.objects
+    }
+
+    pub fn register_button_action(&mut self, object_id: usize, action: String) {
+        self.button_actions.insert(object_id, action);
+    }
+
+    pub fn trigger_action_for_object(&mut self, object_id: usize) {
+        if let Some(action) = self.button_actions.get(&object_id).cloned() {
+            self.called_actions.push(action);
+        }
+    }
+
+    pub fn take_called_actions(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.called_actions)
     }
 
     pub fn get_camera(&self, index: usize) -> &Object {
@@ -218,7 +236,9 @@ impl World {
 
     pub fn clear_vertices(&mut self) {
         for object in self.objects.values_mut() {
-            object.clear_vertices();
+            if !object.has_tag("clickable") {
+                object.clear_vertices();
+            }
         }
     }
 
@@ -500,5 +520,28 @@ impl World {
             scene.spawn.rotation[2].to_radians(),
         );
         self.add_object(spawn);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::World;
+
+    #[test]
+    fn triggered_button_actions_are_queued_until_consumed() {
+        let mut world = World::default();
+        world.register_button_action(42, "core".to_string());
+
+        world.trigger_action_for_object(42);
+        assert_eq!(world.take_called_actions(), vec!["core"]);
+        assert!(world.take_called_actions().is_empty());
+    }
+
+    #[test]
+    fn unknown_button_objects_do_not_queue_actions() {
+        let mut world = World::default();
+        world.trigger_action_for_object(42);
+
+        assert!(world.take_called_actions().is_empty());
     }
 }

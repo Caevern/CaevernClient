@@ -56,7 +56,7 @@ pub fn start_engine(world: World, engine_arguments: EngineArguments) {
 
         menu_tablet_state: 0,
 
-        home_world: Some(world),
+        core_world: Some(world),
     };
 
     event_loop.run_app(game_window).unwrap();

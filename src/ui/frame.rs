@@ -94,6 +94,8 @@ pub struct FrameElement {
     pub position: Option<[f32; 3]>,
     #[serde(default = "default_color")]
     pub color: [f32; 3],
+    #[serde(default)]
+    pub action: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -165,6 +167,7 @@ pub fn create_frame(world: &mut World, frame: &Frame, remote: &RemoteAssets) {
             }
             ElementKind::Button => {
                 let mut button = Button::with_text(element.text.clone(), font_uvs.clone());
+                button.set_action(element.action.clone());
                 place(&mut button, position, element.color);
                 canvas.add_child(button);
             }
@@ -221,6 +224,7 @@ mod tests {
         let expected = [
             (ElementKind::Label, "[CLOCK]", [-0.5, 0.3, -0.005]),
             (ElementKind::Button, "Chat", [-0.5, 0.0, -0.005]),
+            (ElementKind::Button, "Core", [0.4, 0.0, -0.005]),
             (ElementKind::Label, "FPS: [FPS]", [-0.5, -0.3, -0.005]),
             (ElementKind::Label, "RAM: [RAM]", [-0.5, -0.2, -0.005]),
         ];
@@ -239,14 +243,31 @@ mod tests {
     }
 
     #[test]
+    fn button_action_is_deserialized() {
+        let frame = Frame::from_bytes(
+            br#"{
+                "name": "actions",
+                "elements": [{
+                    "type": "button",
+                    "text": "Core",
+                    "action": "core"
+                }]
+            }"#,
+        )
+        .expect("button action should deserialize");
+
+        assert_eq!(frame.elements[0].action.as_deref(), Some("core"));
+    }
+
+    #[test]
     fn creating_the_default_frame_adds_the_menu_and_its_widgets() {
         let mut world = World::default();
         let frame = Frame::embedded(DEFAULT_FRAME).expect("default frame should load");
 
         create_frame(&mut world, &frame, &RemoteAssets::default());
 
-        assert_eq!(world.objects.len(), 5);
-        assert!((0..5).all(|id| world.objects.contains_key(&id)));
+        assert_eq!(world.objects.len(), 6);
+        assert!((0..6).all(|id| world.objects.contains_key(&id)));
 
         let menus: Vec<_> = world
             .objects
@@ -263,7 +284,7 @@ mod tests {
             .collect();
         assert_eq!(
             placeholders,
-            ["[CLOCK]", "Chat", "FPS: [FPS]", "RAM: [RAM]"]
+            ["[CLOCK]", "Chat", "Core", "FPS: [FPS]", "RAM: [RAM]"]
         );
         for child in &canvas.children {
             assert!(world.objects.contains_key(&child.get_id()));

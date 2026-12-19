@@ -7,6 +7,9 @@ pub trait Widget: Send {
     fn update(&mut self);
     fn needs_update(&self) -> bool;
     fn get_id(&self) -> usize;
+    fn get_action(&self) -> Option<&str> {
+        None
+    }
     fn get_meshes(&self) -> Vec<(Vec<SimpleVertex>, String)>;
     fn get_meshes_from_text(&self, text: &str) -> Vec<(Vec<SimpleVertex>, String)>;
     fn build(&mut self, id: usize) -> Object;
